@@ -29,3 +29,15 @@ API и сервер реального времени	FastAPI + WebSockets + SSE
 Стили и UI	Tailwind CSS + shadcn/ui
 Данные	TanStack Query
 Аудио и документы	WaveSurfer.js + PDF.js
+
+
+
+
+Слой	Выбор	Почему
+Auth	JWT: PyJWT + argon2-cffi (pwdlib)	Access 15 мин + refresh 7 дней
+Хранение токенов	Access в памяти, refresh в httpOnly-cookie	Защита от XSS
+Ротация refresh	Таблица refresh_tokens (hash, user_id, expires_at, revoked_at)	Отзыв при logout
+WebSocket auth	Одноразовый ticket через POST /ws/ticket (TTL 30 с, Redis)	Токен не попадает в URL
+Rate limit	Redis на /auth/login	Защита от брутфорса
+
+Зависимости:
