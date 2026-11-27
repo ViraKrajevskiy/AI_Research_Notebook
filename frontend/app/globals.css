@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Светлая тема: холодная бумага. Структура через рамки, а не тени. */
+:root{
+  --bg:#F3F4F7;--panel:#FFFFFF;--side:#EBEDF2;--ink:#151A24;--muted:#5B6577;--line:#D9DDE5;
+  --mark:#FFE27A;--mark-ink:#151A24;--warn:#A23A12;--read:16px;
+  --accent:#3347C9;--accent-ink:#FFFFFF;--soft:#E6E9FB;
+  --thumb:#C3C9D6;--thumb-h:#9CA5B8;--check:#fff;
+}
+[data-theme=dark]{
+  --bg:#0E1117;--panel:#161B24;--side:#12161E;--ink:#E6E9EF;--muted:#9AA4B5;--line:#2A3140;
+  --mark:#5A4B10;--mark-ink:#FFF3C4;--warn:#F2A482;color-scheme:dark;
+  --accent:#8D9BFF;--accent-ink:#0E1230;--soft:#1C2347;
+  --thumb:#323A4C;--thumb-h:#4C576E;--check:#0E1117;
+}
+[data-accent=teal]{--accent:#0B6E64;--accent-ink:#FFFFFF;--soft:#DDF1EE}
+[data-accent=plum]{--accent:#8A2E7B;--accent-ink:#FFFFFF;--soft:#F5E3F1}
+[data-accent=graphite]{--accent:#2B3340;--accent-ink:#FFFFFF;--soft:#E4E7ED}
+[data-theme=dark][data-accent=teal]{--accent:#4FD1BF;--accent-ink:#06201C;--soft:#123530}
+[data-theme=dark][data-accent=plum]{--accent:#E39AD6;--accent-ink:#2A0F26;--soft:#3A1D36}
+[data-theme=dark][data-accent=graphite]{--accent:#C9D1E0;--accent-ink:#0E1117;--soft:#232A36}
+
+html,body{height:100%}
+body{@apply bg-bg font-sans text-sm text-ink antialiased}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:var(--mark);color:var(--mark-ink)}
+
+/* Тонкие скроллбары в цвет темы */
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--thumb);background-clip:content-box;border:3px solid transparent;border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:var(--thumb-h);background-clip:content-box}
+::-webkit-scrollbar-button{display:none}
+
+@layer components{
+  .btn{@apply inline-flex h-9 flex-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-accent hover:bg-soft active:translate-y-px disabled:pointer-events-none disabled:opacity-45}
+  .btn-primary{@apply border-accent bg-accent text-accent-ink hover:border-accent hover:bg-accent hover:opacity-90}
+  .btn-ghost{@apply border-transparent bg-transparent text-muted hover:border-transparent hover:bg-soft hover:text-ink}
+  .btn-sm{@apply h-7 gap-1.5 rounded-md px-2.5 text-xs}
+  .btn-danger{@apply text-muted hover:bg-transparent hover:text-warn}
+  .icon-btn{@apply inline-grid h-9 w-9 flex-none place-items-center rounded-lg border border-transparent bg-transparent text-muted transition-colors hover:bg-soft hover:text-ink active:translate-y-px aria-pressed:text-accent}
+  .icon-btn-solid{@apply border-accent bg-accent text-accent-ink hover:bg-accent hover:text-accent-ink hover:opacity-90 disabled:pointer-events-none disabled:opacity-40}
+  .chip{@apply inline-flex h-8 items-center rounded-full border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-accent hover:bg-soft hover:text-ink}
+  .seg{@apply flex gap-0.5 rounded-lg bg-side p-0.5}
+  .seg>button{@apply flex-1 rounded-md border border-transparent px-2 py-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink}
+  .seg>button[aria-pressed=true],.seg>button[aria-selected=true]{@apply border-line bg-panel text-ink}
+  .field{@apply flex flex-col gap-1.5 text-[13px] text-muted}
+  .input{@apply rounded-lg border border-line bg-bg px-3 py-2.5 text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:[box-shadow:0_0_0_3px_var(--soft)]}
+  .select{@apply appearance-none rounded-lg border border-line bg-panel py-2 pl-3 pr-9 text-ink outline-none transition-colors hover:border-accent focus:border-accent;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238A93A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center}
+  .check{@apply h-4 w-4 flex-none cursor-pointer appearance-none rounded border border-muted bg-panel transition-colors checked:border-accent checked:bg-accent disabled:cursor-not-allowed disabled:opacity-40}
+  .check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");background-size:100%}
+  [data-theme=dark] .check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230E1117' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")}
+  .tabbar{@apply flex border-t border-line bg-panel px-2 pt-1.5 md:hidden}
+  .tabbar>button{@apply flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium text-muted transition-colors aria-pressed:text-accent}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

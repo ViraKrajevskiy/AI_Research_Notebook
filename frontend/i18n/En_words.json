@@ -1,0 +1,203 @@
+{
+  "common": {
+    "language": "Language",
+    "close": "Close",
+    "delete": "Delete",
+    "open": "Open"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "invalidEmail": "Enter an email like name@example.com",
+    "shortPassword": "Use at least 8 characters",
+    "missingName": "Enter your name",
+    "exists": "This email is already registered.",
+    "missingAccount": "Account not found. Sign up first.",
+    "demo": "Demo: passwords are not verified.",
+    "privacy": "Notebooks and notes are stored in this browser.",
+    "forgot": "Forgot password?"
+  },
+  "nav": {
+    "label": "Sections",
+    "sources": "Sources",
+    "chat": "Chat",
+    "materials": "Materials"
+  },
+  "tabs": {
+    "src": "Source",
+    "notes": "Notes",
+    "studio": "Studio"
+  },
+  "sidebar": {
+    "notebook": "Notebook",
+    "newNotebook": "New notebook",
+    "notebookName": "Notebook name",
+    "create": "Create",
+    "active": "Active sources: {n} of {total}",
+    "addFiles": "Add files",
+    "dropHint": "Drag files here or browse. PDF, DOCX, TXT, MD, MP3, WAV, M4A, MP4, WEBM up to {mb} MB",
+    "errFormat": "“{name}”: the .{ext} format is not supported",
+    "errSize": "“{name}”: file is larger than {mb} MB",
+    "empty": "This notebook has no sources yet. Add a file and you can ask questions about it once it is processed.",
+    "useInAnswers": "Use “{title}” in answers",
+    "ready": "Ready for questions",
+    "reindex": "Reindex",
+    "deleteAria": "Delete “{title}”",
+    "queued": "Queued",
+    "processing": "Processing {p}%",
+    "retry": "Retry",
+    "profileSettings": "Profile settings",
+    "reasons": {
+      "password": "The file is password-protected. Remove the protection and upload it again.",
+      "readFail": "Could not read or save the file in the browser."
+    }
+  },
+  "chat": {
+    "themeAuto": "Auto",
+    "themeLight": "Day",
+    "themeDark": "Night",
+    "themeTitle": "Theme: {mode}. Click to change",
+    "themeAria": "Theme: {mode}",
+    "hideSources": "Hide sources",
+    "showSources": "Show sources",
+    "sourcesTitle": "Sources (Alt+1)",
+    "hideMaterials": "Hide materials panel",
+    "showMaterials": "Show materials panel",
+    "materialsTitle": "Materials (Alt+2)",
+    "scope": "Answers are based on active sources: {n}",
+    "emptyWith": "Ask a question about the active sources. The answer will come with citations.",
+    "emptyWithout": "Add a file on the left and wait for processing, then ask a question.",
+    "voiceTag": "voice",
+    "conflicts": "Conflicts between sources",
+    "toNotes": "Save to notes",
+    "question": "Question",
+    "placeholder": "Ask about the selected sources",
+    "voiceMode": "Voice mode",
+    "send": "Send",
+    "badges": {
+      "found": "Found in sources",
+      "none": "No data",
+      "insufficient": "Not enough data"
+    },
+    "notes": {
+      "noActive": "There are no active sources. Turn on at least one on the left.",
+      "noMatch": "The selected sources have no matching passages."
+    }
+  },
+  "notes": {
+    "newNote": "New note",
+    "placeholder": "A thought, question or conclusion",
+    "save": "Save note",
+    "empty": "No notes yet. Save answers with the “Save to notes” button under an answer, or select text in a source.",
+    "openFragment": "Open passage",
+    "from": "From: {from}",
+    "fromAssistant": "assistant answer",
+    "textAria": "Note text",
+    "delete": "Delete"
+  },
+  "studio": {
+    "createHeading": "Create from active sources and notes",
+    "needSource": "Turn on at least one ready source on the left.",
+    "created": "Created",
+    "none": "Nothing here yet. Pick a type above and the result will appear here.",
+    "open": "Open",
+    "generating": "Creating {p}%",
+    "back": "Back to list",
+    "demoLabel": "Local demo material",
+    "pause": "Pause",
+    "showDialog": "Play dialogue",
+    "interrupt": "Interrupt with a question",
+    "right": "Correct. ",
+    "wrong": "Incorrect. ",
+    "host": "Host",
+    "kinds": {
+      "guide": "Study guide",
+      "glossary": "Glossary",
+      "brief": "Comparison brief",
+      "timeline": "Timeline",
+      "quiz": "Quiz",
+      "audio": "Audio overview with two hosts"
+    }
+  },
+  "viewer": {
+    "empty": "Click a citation in an answer. The source will open at the right place.",
+    "clip": "Save selection to notes",
+    "structure": "Source structure",
+    "section": "Section",
+    "pageShort": "p.",
+    "page": "Page",
+    "unavailable": "The local file is not available.",
+    "pause": "Pause",
+    "play": "Play",
+    "position": "Position"
+  },
+  "voice": {
+    "hint": "Voice mode · recognition and answers are simulated",
+    "you": "You",
+    "speak": "Speak",
+    "interrupt": "Interrupt",
+    "back": "Back to text",
+    "micError": "Microphone unavailable. Check the browser permission.",
+    "idle": "Press and speak",
+    "listening": "Listening…",
+    "thinking": "Thinking…",
+    "speaking": "Answering. Press to interrupt"
+  },
+  "settings": {
+    "title": "Settings",
+    "profile": "Profile",
+    "name": "Name",
+    "language": "Language",
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "color": "Color",
+    "accents": {
+      "ink": "Ink",
+      "teal": "Pine",
+      "plum": "Plum",
+      "graphite": "Graphite"
+    },
+    "textSize": "Text size in answers and sources",
+    "sizeS": "Small",
+    "sizeM": "Medium",
+    "sizeL": "Large",
+    "answers": "Answers",
+    "brief": "Short answers in voice mode",
+    "briefNote": "Answers are always built only from active sources.",
+    "logout": "Sign out"
+  },
+  "reset": {
+    "title": "Reset password",
+    "intro": "Enter your account email. We will send a reset code.",
+    "sendCode": "Send code",
+    "codeSent": "Code sent to {email}.",
+    "demoNote": "Demo: no email is sent. Your code: {code}",
+    "code": "Code from the email",
+    "verify": "Verify",
+    "changeEmail": "Change email",
+    "newPassword": "New password",
+    "repeat": "Repeat password",
+    "save": "Save password",
+    "done": "Password changed. You can sign in now.",
+    "toLogin": "Back to sign in",
+    "errEmail": "Enter an email like name@example.com",
+    "errCode": "Wrong code. Check it and try again.",
+    "errShort": "Use at least 8 characters",
+    "errMismatch": "Passwords do not match",
+    "demoPassword": "Demo: the new password is not stored anywhere."
+  },
+  "model": {
+    "label": "AI model",
+    "note": "Used for answers after you sign in. You can change it later.",
+    "tiers": {
+      "fast": "fast",
+      "balanced": "balanced",
+      "accurate": "accurate"
+    }
+  }
+}

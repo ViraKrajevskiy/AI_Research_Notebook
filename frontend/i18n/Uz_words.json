@@ -1,0 +1,203 @@
+{
+  "common": {
+    "language": "Til",
+    "close": "Yopish",
+    "delete": "O‘chirish",
+    "open": "Ochish"
+  },
+  "auth": {
+    "signIn": "Kirish",
+    "signUp": "Ro‘yxatdan o‘tish",
+    "name": "Ism",
+    "email": "Elektron pochta",
+    "password": "Parol",
+    "invalidEmail": "name@example.com shaklida email kiriting",
+    "shortPassword": "Parol kamida 8 belgidan iborat bo‘lishi kerak",
+    "missingName": "Ismingizni kiriting",
+    "exists": "Bu email avval ro‘yxatdan o‘tgan.",
+    "missingAccount": "Hisob topilmadi. Avval ro‘yxatdan o‘ting.",
+    "demo": "Demo: parol tekshirilmaydi.",
+    "privacy": "Bloknotlar va eslatmalar shu brauzerda saqlanadi.",
+    "forgot": "Parolni unutdingizmi?"
+  },
+  "nav": {
+    "label": "Bo‘limlar",
+    "sources": "Manbalar",
+    "chat": "Chat",
+    "materials": "Materiallar"
+  },
+  "tabs": {
+    "src": "Manba",
+    "notes": "Eslatmalar",
+    "studio": "Studiya"
+  },
+  "sidebar": {
+    "notebook": "Bloknot",
+    "newNotebook": "Yangi bloknot",
+    "notebookName": "Bloknot nomi",
+    "create": "Yaratish",
+    "active": "Faol manbalar: {n} / {total}",
+    "addFiles": "Fayl qo‘shish",
+    "dropHint": "Fayllarni bu yerga tashlang yoki tanlang. PDF, DOCX, TXT, MD, MP3, WAV, M4A, MP4, WEBM, {mb} MB gacha",
+    "errFormat": "«{name}»: .{ext} formati qo‘llab-quvvatlanmaydi",
+    "errSize": "«{name}»: fayl {mb} MB dan katta",
+    "empty": "Bu bloknotda hali manba yo‘q. Fayl qo‘shing, qayta ishlangach u bo‘yicha savol berish mumkin bo‘ladi.",
+    "useInAnswers": "«{title}» manbasini javoblarda ishlatish",
+    "ready": "Savollarga tayyor",
+    "reindex": "Qayta indekslash",
+    "deleteAria": "«{title}» manbasini o‘chirish",
+    "queued": "Navbatda",
+    "processing": "Qayta ishlanmoqda {p}%",
+    "retry": "Qayta urinish",
+    "profileSettings": "Profil sozlamalari",
+    "reasons": {
+      "password": "Fayl parol bilan himoyalangan. Himoyani olib tashlab, qayta yuklang.",
+      "readFail": "Faylni brauzerda o‘qib yoki saqlab bo‘lmadi."
+    }
+  },
+  "chat": {
+    "themeAuto": "Avto",
+    "themeLight": "Kun",
+    "themeDark": "Tun",
+    "themeTitle": "Mavzu: {mode}. O‘zgartirish uchun bosing",
+    "themeAria": "Mavzu: {mode}",
+    "hideSources": "Manbalarni yashirish",
+    "showSources": "Manbalarni ko‘rsatish",
+    "sourcesTitle": "Manbalar (Alt+1)",
+    "hideMaterials": "Materiallar panelini yashirish",
+    "showMaterials": "Materiallar panelini ko‘rsatish",
+    "materialsTitle": "Materiallar (Alt+2)",
+    "scope": "Javoblar faol manbalar asosida tuziladi: {n}",
+    "emptyWith": "Faol manbalar bo‘yicha savol bering. Javob iqtiboslar bilan keladi.",
+    "emptyWithout": "Chapdan fayl qo‘shing, qayta ishlanishini kuting, so‘ng savol bering.",
+    "voiceTag": "ovoz",
+    "conflicts": "Manbalar o‘rtasidagi ziddiyatlar",
+    "toNotes": "Eslatmalarga",
+    "question": "Savol",
+    "placeholder": "Tanlangan manbalar bo‘yicha so‘rang",
+    "voiceMode": "Ovozli rejim",
+    "send": "Yuborish",
+    "badges": {
+      "found": "Manbalarda topildi",
+      "none": "Ma’lumot yo‘q",
+      "insufficient": "Ma’lumot yetarli emas"
+    },
+    "notes": {
+      "noActive": "Faol manba yo‘q. Chapdan kamida bittasini yoqing.",
+      "noMatch": "Tanlangan manbalarda mos parchalar topilmadi."
+    }
+  },
+  "notes": {
+    "newNote": "Yangi eslatma",
+    "placeholder": "Fikr, savol yoki xulosa",
+    "save": "Eslatmani saqlash",
+    "empty": "Hozircha eslatmalar yo‘q. Javob ostidagi «Eslatmalarga» tugmasi bilan saqlang yoki manbadagi matnni belgilang.",
+    "openFragment": "Parchani ochish",
+    "from": "Manba: {from}",
+    "fromAssistant": "assistent javobi",
+    "textAria": "Eslatma matni",
+    "delete": "O‘chirish"
+  },
+  "studio": {
+    "createHeading": "Faol manbalar va eslatmalar asosida yaratish",
+    "needSource": "Chapdan kamida bitta tayyor manbani yoqing.",
+    "created": "Yaratilganlar",
+    "none": "Hozircha hech narsa yo‘q. Yuqoridan turini tanlang, natija shu yerda paydo bo‘ladi.",
+    "open": "Ochish",
+    "generating": "Yaratilmoqda {p}%",
+    "back": "Ro‘yxatga qaytish",
+    "demoLabel": "Mahalliy demo material",
+    "pause": "Pauza",
+    "showDialog": "Dialogni ko‘rsatish",
+    "interrupt": "Savol bilan to‘xtatish",
+    "right": "To‘g‘ri. ",
+    "wrong": "Noto‘g‘ri. ",
+    "host": "Boshlovchi",
+    "kinds": {
+      "guide": "O‘quv qo‘llanma",
+      "glossary": "Glossariy",
+      "brief": "Qiyosiy brif",
+      "timeline": "Xronologiya",
+      "quiz": "Viktorina",
+      "audio": "Ikki boshlovchili audio sharh"
+    }
+  },
+  "viewer": {
+    "empty": "Javobdagi iqtibosni bosing. Manba kerakli joyda ochiladi.",
+    "clip": "Eslatmalarga: belgilangan matn",
+    "structure": "Manba tuzilishi",
+    "section": "Bo‘lim",
+    "pageShort": "bet",
+    "page": "Sahifa",
+    "unavailable": "Mahalliy fayl mavjud emas.",
+    "pause": "Pauza",
+    "play": "Ijro etish",
+    "position": "Joylashuv"
+  },
+  "voice": {
+    "hint": "Ovozli rejim · tanish va javob taqlid qilinadi",
+    "you": "Siz",
+    "speak": "Gapirish",
+    "interrupt": "To‘xtatish",
+    "back": "Matnga qaytish",
+    "micError": "Mikrofon mavjud emas. Brauzer ruxsatini tekshiring.",
+    "idle": "Bosing va gapiring",
+    "listening": "Tinglayapman…",
+    "thinking": "O‘ylayapman…",
+    "speaking": "Javob beryapman. To‘xtatish uchun bosing"
+  },
+  "settings": {
+    "title": "Sozlamalar",
+    "profile": "Profil",
+    "name": "Ism",
+    "language": "Til",
+    "theme": "Mavzu",
+    "themeSystem": "Tizim",
+    "themeLight": "Yorug‘",
+    "themeDark": "Qorong‘i",
+    "color": "Rang",
+    "accents": {
+      "ink": "Siyoh",
+      "teal": "Qarag‘ay",
+      "plum": "Olxo‘ri",
+      "graphite": "Grafit"
+    },
+    "textSize": "Javoblar va manbalardagi matn o‘lchami",
+    "sizeS": "Kichik",
+    "sizeM": "O‘rtacha",
+    "sizeL": "Katta",
+    "answers": "Javoblar",
+    "brief": "Ovozli rejimda qisqa javoblar",
+    "briefNote": "Javoblar doim faqat faol manbalar asosida tuziladi.",
+    "logout": "Hisobdan chiqish"
+  },
+  "reset": {
+    "title": "Parolni tiklash",
+    "intro": "Hisobingiz elektron pochtasini kiriting. Tiklash kodini yuboramiz.",
+    "sendCode": "Kod yuborish",
+    "codeSent": "Kod {email} manziliga yuborildi.",
+    "demoNote": "Demo: xat yuborilmaydi. Kodingiz: {code}",
+    "code": "Xatdagi kod",
+    "verify": "Tasdiqlash",
+    "changeEmail": "Pochtani o‘zgartirish",
+    "newPassword": "Yangi parol",
+    "repeat": "Parolni takrorlang",
+    "save": "Parolni saqlash",
+    "done": "Parol o‘zgartirildi. Endi kirishingiz mumkin.",
+    "toLogin": "Kirishga qaytish",
+    "errEmail": "name@example.com shaklida email kiriting",
+    "errCode": "Kod noto‘g‘ri. Tekshirib, qayta urinib ko‘ring.",
+    "errShort": "Parol kamida 8 belgidan iborat bo‘lishi kerak",
+    "errMismatch": "Parollar mos kelmadi",
+    "demoPassword": "Demo: yangi parol hech qayerda saqlanmaydi."
+  },
+  "model": {
+    "label": "SI modeli",
+    "note": "Kirgandan so‘ng javoblar uchun ishlatiladi. Keyinroq almashtirish mumkin.",
+    "tiers": {
+      "fast": "tez",
+      "balanced": "muvozanatli",
+      "accurate": "aniq"
+    }
+  }
+}
