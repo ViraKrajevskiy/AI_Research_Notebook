@@ -2,7 +2,7 @@
 .venv/
 venv/
 .env
-.env.*
+.env.*п
 !.env.example
 
 # IDE
