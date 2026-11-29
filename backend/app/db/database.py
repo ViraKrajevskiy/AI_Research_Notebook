@@ -1,6 +1,8 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from sqlalchemy.orm import DeclarativeBase
+
 from app.db.config import DATABASE_URL, ECHO_SQL
 
 engine = create_engine(
@@ -17,3 +19,7 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+class Base(DeclarativeBase):
+    pass
