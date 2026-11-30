@@ -4,6 +4,7 @@ venv/
 .env
 .env.*п
 !.env.example
+.env.bak
 
 # IDE
 .idea/
@@ -54,3 +55,4 @@ AGENTS.md
 backend/test.txt
 
 backend/uploads/
+.env.example

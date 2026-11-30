@@ -5,12 +5,18 @@ import tempfile
 from docx import Document
 from pypdf import PdfReader
 from sqlalchemy import delete
+from sqlalchemy import select
 
 from app.llm import zehn
 from app.models.rag import Chunk, Source
+from app.services.storage import local_copy
 
 MAX_CHARS = 1000
 PIECE_SECONDS = 240  # меньше 5 минут, как требует API
+
+
+class IngestionCancelled(Exception):
+    pass
 
 def _split_text(text, page):
     out, buf = [], ""
@@ -41,7 +47,7 @@ def extract_doc(path):
     return [c for page, text in pages for c in _split_text(text, page)]
 
 
-def extract_audio(path):
+def extract_audio(path, should_cancel=None):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             ["ffmpeg", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
@@ -51,8 +57,12 @@ def extract_audio(path):
         )
         segs = []
         for i, name in enumerate(sorted(os.listdir(tmp))):
+            if should_cancel and should_cancel():
+                raise IngestionCancelled()
             offset = i * PIECE_SECONDS
             for s in zehn.transcribe(os.path.join(tmp, name)):
+                if should_cancel and should_cancel():
+                    raise IngestionCancelled()
                 segs.append({**s, "start": s["start"] + offset, "end": s["end"] + offset})
 
     chunks, cur = [], None
@@ -71,13 +81,27 @@ def extract_audio(path):
 
 def ingest(db, source_id):
     source = db.get(Source, source_id)
+    if source is None:
+        return False
+    if source.status == "cancelled":
+        return False
     source.status, source.error = "processing", None
     db.commit()
+
+    def should_cancel():
+        status = db.scalar(select(Source.status).where(Source.id == source_id))
+        return status is None or status == "cancelled"
+
     try:
-        pieces = extract_audio(source.path) if source.kind == "audio" else extract_doc(source.path)
+        with local_copy(source.path) as local_path:
+            pieces = extract_audio(local_path, should_cancel) if source.kind == "audio" else extract_doc(local_path)
+        if should_cancel():
+            raise IngestionCancelled()
         if not pieces:
             raise ValueError("Не удалось извлечь текст")
         vectors = zehn.embed([p["text"] for p in pieces])
+        if should_cancel():
+            raise IngestionCancelled()
 
         db.execute(delete(Chunk).where(Chunk.source_id == source.id))
         db.add_all(
@@ -88,8 +112,20 @@ def ingest(db, source_id):
             for i, (p, v) in enumerate(zip(pieces, vectors))
         )
         source.status = "ready"
+    except IngestionCancelled:
+        db.rollback()
+        db.expire_all()
+        source = db.get(Source, source_id)
+        if source is not None:
+            source.status, source.error = "cancelled", None
+            db.commit()
+        return False
     except Exception as e:
         db.rollback()
+        db.expire_all()
         source = db.get(Source, source_id)
+        if source is None:
+            return False
         source.status, source.error = "failed", str(e)[:500]
     db.commit()
+    return source is not None and source.status == "ready"

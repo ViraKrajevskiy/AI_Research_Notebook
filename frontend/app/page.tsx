@@ -8,36 +8,76 @@ import Settings from "@/components/Settings";
 import Sidebar from "@/components/Sidebar";
 import Studio from "@/components/Studio";
 import Viewer from "@/components/Viewer";
-import { DEFAULT_PREFS, NOTEBOOKS, SOURCES, fileToSource, makeArtifact, reply } from "@/lib/mock";
+import { DEFAULT_PREFS } from "@/lib/config";
 import { Icon, type IconName } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { applyPrefs } from "@/lib/theme";
-import type { ArtKind, Cite, Loc, NbData, Msg, Notebook, Prefs, Tab, User } from "@/lib/types";
+import type { ArtKind, Cite, Loc, NbData, Msg, Notebook, Prefs, Source, Tab, User } from "@/lib/types";
 import { localMedia } from "@/lib/media";
 import { usePersisted } from "@/lib/usePersisted";
+import { cancelSource, createArtifact, createNote, createNotebook, deleteNote, deleteSource, getArtifactAudio, getArtifacts, getMessages, getNotes, getNotebooks, getSettings, getSourceContent, getSourceFile, getSources, logout as apiLogout, retrySource, restoreSession, setSourceActive, streamAsk, updateNote, updateProfileName, updateSettings, uploadSource, type AccountSettings, type ArtifactRecord, type NoteRecord, type SourceRecord, type StoredMessage } from "@/lib/api";
 
 type View = "src" | "chat" | "view";
 const NAV: [View, IconName][] = [["src", "book"], ["chat", "chat"], ["view", "layers"]];
 const empty = (): NbData => ({ sources: [], msgs: [], notes: [], arts: [] });
 const plain = (m: Msg) => m.parts.map((p) => (typeof p === "string" ? p : `[${p.n}]`)).join("").trim();
-let uid = Date.now();
+function toSource(s: SourceRecord): NbData["sources"][number] {
+  return { id: s.id, title: s.title, kind: s.kind, status: s.status, active: s.active, progress: s.status === "ready" ? 100 : undefined, reason: s.reason ?? undefined };
+}
+
+function toMessage(m: StoredMessage): Msg {
+  if (m.role === "user") return { role: "q", parts: [m.text] };
+  const citations = new Map(m.citations.filter((c) => c.source_id !== null).map((c) => [c.n, {
+    n: c.n, id: c.source_id!, loc: { ...(c.page !== null ? { p: Math.max(0, c.page - 1) } : {}), ...(c.start_s !== null ? { t: c.start_s } : {}) },
+    tip: c.filename ?? "Источник", quote: c.quote,
+  } satisfies Cite]));
+  const parts: Msg["parts"] = [];
+  const marker = /\[(\d+)\]/g;
+  let cursor = 0;
+  for (const match of m.text.matchAll(marker)) {
+    const start = match.index ?? 0;
+    if (start > cursor) parts.push(m.text.slice(cursor, start));
+    const cite = citations.get(Number(match[1]));
+    if (cite) parts.push(cite); else parts.push(match[0]);
+    cursor = start + match[0].length;
+  }
+  if (cursor < m.text.length) parts.push(m.text.slice(cursor));
+  if (!parts.length) parts.push(m.text);
+  return { role: "a", parts, badges: [{ k: m.evidence === "grounded" ? "found" : "insufficient", w: m.evidence !== "grounded" }], tokensUsed: m.tokens_used, tokensEstimated: m.tokens_estimated };
+}
+
+function toNote(n: NoteRecord): NbData["notes"][number] {
+  return {
+    id: n.id, text: n.text,
+    ...(n.origin === "answer" ? { fromKey: "assistant" as const } : {}),
+    ...(n.origin === "highlight" ? { from: n.source_title ?? undefined } : {}),
+    ...(n.source_id !== null ? { cite: { n: 1, id: n.source_id, tip: n.source_title ?? "Источник", quote: n.quote ?? undefined,
+      loc: { ...(n.page !== null ? { p: Math.max(0, n.page - 1) } : {}), ...(n.start_s !== null ? { t: n.start_s } : {}) } } } : {}),
+  };
+}
+
+function toArtifact(a: ArtifactRecord): NbData["arts"][number] {
+  return { id: a.id, kind: a.kind, title: a.title, status: a.status, progress: a.progress, lines: a.lines, quiz: a.quiz, error: a.error ?? undefined, tokensUsed: a.tokens_used, tokensEstimated: a.tokens_estimated };
+}
 
 export default function Page() {
-  const [user, setUser, ready] = usePersisted<User | null>("arn.session", null);
-  if (!ready) return null;
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    restoreSession().then(setUser).catch(() => setUser(null)).finally(() => setReady(true));
+  }, []);
+  if (!ready) return <div className="grid h-dvh place-items-center text-sm text-muted">AI Research Notebook</div>;
   if (!user) return <AuthScreen onAuth={setUser} />;
   return <Workspace key={user.email} user={user} setUser={setUser} />;
 }
 
 function Workspace({ user, setUser }: { user: User; setUser: (user: User | null) => void }) {
-  const { t } = useI18n();
-  const [prefs, setPrefs] = usePersisted<Prefs>("arn.prefs", DEFAULT_PREFS);
-  const [nbs, setNbs] = useState<Notebook[]>(NOTEBOOKS);
-  const [nb, setNb] = useState(NOTEBOOKS[0].id);
-  const [data, setData] = useState<Record<string, NbData>>(() => ({
-    nb1: { ...empty(), sources: SOURCES, msgs: [{ role: "q", parts: ["Чем Raft отличается от Paxos?"] }, reply("Raft Paxos", SOURCES)] },
-    nb2: empty(),
-  }));
+  const { t, lang, setLang } = useI18n();
+  const [prefs, setPrefs, prefsLoaded] = usePersisted<Prefs>("arn.prefs", DEFAULT_PREFS);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [nbs, setNbs] = useState<Notebook[]>([]);
+  const [nb, setNb] = useState(0);
+  const [data, setData] = useState<Record<string, NbData>>({});
   const [open, setOpen] = useState<{ id: number; loc: Loc } | null>(null);
   const [view, setView] = useState<View>("chat");
   const [tab, setTab] = useState<Tab>("src");
@@ -45,26 +85,65 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
   const [settings, setSettings] = useState(false);
   const [layout, setLayout] = usePersisted<{ l: boolean; r: boolean }>("arn.layout", { l: true, r: true });
 
-  const key = "arn.workspace:" + user.email;
-  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        setNbs(saved.nbs);
-        setNb(saved.nb);
-        setData(saved.data);
-      }
-    } catch {}
-    setLoaded(true);
-  }, [key]);
+    let cancelled = false;
+    getSettings().then((remote) => {
+      if (cancelled) return;
+      setPrefs({ mode: remote.theme, accent: remote.accent, size: remote.size, brief: remote.brief });
+      setLang(remote.language);
+    }).catch(() => {
+      // Keep the browser preference fallback if the settings endpoint is unavailable.
+    }).finally(() => { if (!cancelled) setSettingsReady(true); });
+    return () => { cancelled = true; };
+  }, [prefsLoaded, setLang]);
+
+  useEffect(() => {
+    if (!settingsReady) return;
+    const payload: AccountSettings = { theme: prefs.mode, language: lang, accent: prefs.accent, size: prefs.size, brief: prefs.brief };
+    const timer = setTimeout(() => updateSettings(payload).catch(() => {
+      // Local preferences remain usable if saving account settings fails.
+    }), 300);
+    return () => clearTimeout(timer);
+  }, [settingsReady, prefs, lang]);
+
+  const key = "arn.workspace:" + user.id;
+  const [loaded, setLoaded] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      let saved: { nb?: number; data?: Record<string, NbData> } = {};
+      try { saved = JSON.parse(localStorage.getItem(key) || "{}"); } catch {}
+      if (saved.data) setData(saved.data);
+      let notebooks = await getNotebooks();
+      if (!notebooks.length) notebooks = [await createNotebook(t.sidebar.newNotebook)];
+      if (cancelled) return;
+      setNbs(notebooks);
+      setNb(notebooks.some((item) => item.id === saved.nb) ? saved.nb! : notebooks[0].id);
+      setLoaded(true);
+    };
+    init().catch((error) => { if (!cancelled) { setWorkspaceError(error instanceof Error ? error.message : "Не удалось загрузить блокноты"); setLoaded(true); } });
+    return () => { cancelled = true; };
+  }, [key, t.sidebar.newNotebook]);
+  useEffect(() => {
+    if (!loaded || !nb) return;
+    let cancelled = false;
+    Promise.all([getSources(nb), getMessages(nb), getNotes(nb), getArtifacts(nb)]).then(([remoteSources, remoteMessages, remoteNotes, remoteArtifacts]) => {
+      if (cancelled) return;
+      setData((current) => {
+        const previous = current[String(nb)] ?? empty();
+        return { ...current, [nb]: { ...previous, sources: remoteSources.map(toSource), msgs: remoteMessages.map(toMessage), notes: remoteNotes.map(toNote), arts: remoteArtifacts.map(toArtifact) } };
+      });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [nb, loaded]);
+  // Cache server-backed notebook content locally for quick startup.
   useEffect(() => {
     if (!loaded) return;
     try { localStorage.setItem(key, JSON.stringify({ nbs, nb, data })); } catch {}
   }, [loaded, key, nbs, nb, data]);
 
-  const cur = data[nb] ?? empty();
+  const cur = data[String(nb)] ?? empty();
   const patch = (f: (r: NbData) => NbData) => setData((d) => ({ ...d, [nb]: f(d[nb] ?? empty()) }));
   const { sources, msgs, notes, arts } = cur;
 
@@ -75,24 +154,16 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
     return () => mq.removeEventListener("change", h);
   }, [prefs]);
 
-  // Имитация фоновых задач (позже: SSE/WebSocket со статусами обработки и генерации)
+  // Refresh source status while ingestion runs in the API.
   useEffect(() => {
-    const i = setInterval(() => setData((d) => Object.fromEntries(Object.entries(d).map(([k, r]) => [k, {
-      ...r,
-      sources: r.sources.map((s) => {
-        if (s.status === "queued") return { ...s, status: "processing" as const };
-        if (s.status !== "processing") return s;
-        const p = (s.progress ?? 0) + 7;
-        return p >= 100 ? { ...s, status: "ready" as const, progress: 100, active: true } : { ...s, progress: p };
-      }),
-      arts: r.arts.map((a) => {
-        if (a.status !== "generating") return a;
-        const p = a.progress + 10;
-        return p >= 100 ? { ...a, status: "ready" as const, progress: 100 } : { ...a, progress: p };
-      }),
-    }]))), 500);
+    if (!loaded || !nb || (!sources.some((s) => s.status === "queued" || s.status === "processing") && !arts.some((a) => a.status === "generating"))) return;
+    const i = setInterval(() => {
+      Promise.all([getSources(nb), getArtifacts(nb)]).then(([rows, artifacts]) => setData((d) => ({
+        ...d, [nb]: { ...(d[String(nb)] ?? empty()), sources: rows.map(toSource), arts: artifacts.map(toArtifact) },
+      }))).catch(() => {});
+    }, 2500);
     return () => clearInterval(i);
-  }, []);
+  }, [loaded, nb, sources, arts]);
 
   // Alt+1 скрыть/показать источники, Alt+2 материалы
   useEffect(() => {
@@ -106,44 +177,100 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
   });
   const cycleTheme = () => setPrefs({ ...prefs, mode: ({ system: "light", light: "dark", dark: "system" } as const)[prefs.mode] });
 
-  const upd = (id: number, f: (s: NbData["sources"][number]) => NbData["sources"][number]) => patch((r) => ({ ...r, sources: r.sources.map((s) => (s.id === id ? f(s) : s)) }));
-  const ask = (q: string) => {
+  const ask = async (q: string, viaVoice = false): Promise<Msg> => {
     const at = nb;
-    patch((r) => ({ ...r, msgs: [...r.msgs, { role: "q", parts: [q] }] }));
-    setTimeout(() => setData((d) => ({ ...d, [at]: { ...d[at], msgs: [...d[at].msgs, reply(q, d[at].sources)] } })), 500);
+    const question: Msg = { role: "q", parts: [q], voice: viaVoice };
+    const placeholder: Msg = { role: "a", parts: [] };
+    patch((r) => ({ ...r, msgs: [...r.msgs, question, placeholder] }));
+    let streamed = "";
+    try {
+      await streamAsk(at, q, (token) => {
+        streamed += token;
+        setData((d) => {
+          const current = d[String(at)] ?? empty();
+          const msgs = [...current.msgs];
+          msgs[msgs.length - 1] = { role: "a", parts: [streamed] };
+          return { ...d, [at]: { ...current, msgs } };
+        });
+      }, viaVoice);
+      const messages = await getMessages(at);
+      const converted = messages.map(toMessage);
+      setData((d) => ({ ...d, [at]: { ...(d[String(at)] ?? empty()), msgs: converted } }));
+      return converted[converted.length - 1] ?? placeholder;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Ошибка запроса";
+      const failed: Msg = { role: "a", parts: [streamed || reason], badges: [{ k: "none", w: true }] };
+      setData((d) => {
+        const current = d[String(at)] ?? empty();
+        const msgs = [...current.msgs];
+        msgs[msgs.length - 1] = failed;
+        return { ...d, [at]: { ...current, msgs } };
+      });
+      return failed;
+    }
   };
-  const voiceTurn = (q: string): Msg => {
-    const a = reply(q, sources);
-    patch((r) => ({ ...r, msgs: [...r.msgs, { role: "q", parts: [q], voice: true }, a] }));
-    return a;
+  const addNote = async (text: string, from?: string, cite?: Cite, fromKey?: "assistant") => {
+    try {
+      const created = await createNote(nb, { text, origin: fromKey ? "answer" : cite ? "highlight" : "manual", cite });
+      patch((r) => ({ ...r, notes: [toNote(created), ...r.notes] }));
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить заметку"); }
   };
-  const addNote = (text: string, from?: string, cite?: Cite, fromKey?: "assistant") => patch((r) => ({ ...r, notes: [{ id: ++uid, text, from, fromKey, cite }, ...r.notes] }));
   const openNotes = () => { setTab("notes"); setView("view"); };
-  const make = (k: ArtKind) => patch((r) => ({ ...r, arts: [makeArtifact(k, ++uid, r.sources), ...r.arts] }));
-  const addFiles = async (files: File[]) => {
-    const entries = await Promise.all(files.map(async (file) => {
-      const source = fileToSource(file, ++uid);
-      try {
-        if (source.lines) {
-          const mediaKey = key + ":" + source.id;
-          await localMedia(mediaKey, file);
-          return { ...source, mediaKey };
-        }
-        if (/\.(txt|md)$/i.test(file.name)) {
-          const content = await file.text();
-          return { ...source, paras: content.split(/\r?\n\s*\r?\n/).filter((t) => t.trim()).map((t, i) => ({ pg: i + 1, t })) };
-        }
-        return source;
-      } catch {
-        return { ...source, status: "failed" as const, reasonKey: "readFail" as const };
-      }
-    }));
-    patch((r) => ({ ...r, sources: [...entries, ...r.sources] }));
+  const make = async (k: ArtKind) => {
+    try {
+      await createArtifact(nb, k);
+      const artifacts = await getArtifacts(nb);
+      patch((r) => ({ ...r, arts: artifacts.map(toArtifact) }));
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось создать материал"); }
   };
-  const newNb = (title: string) => { const id = `nb${++uid}`; setNbs((l) => [...l, { id, title }]); setData((d) => ({ ...d, [id]: empty() })); setNb(id); setOpen(null); };
-  const openCite = (c: Cite) => { setOpen({ id: c.id, loc: c.loc }); setTab("src"); setView("view"); };
+  const loadArtifactAudio = async (id: string) => {
+    try {
+      const blob = await getArtifactAudio(nb, id);
+      const url = URL.createObjectURL(blob);
+      patch((r) => ({ ...r, arts: r.arts.map((a) => a.id === id ? { ...a, audioUrl: url } : a) }));
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось загрузить аудио"); }
+  };
+  const addFiles = async (files: File[]) => {
+    const results = await Promise.allSettled(files.map((file) => uploadSource(nb, file)));
+    try {
+      const rows = await getSources(nb);
+      setData((d) => ({ ...d, [nb]: { ...(d[String(nb)] ?? empty()), sources: rows.map(toSource) } }));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Не удалось обновить список файлов");
+    }
+    const failed = results.flatMap((result, index) => result.status === "rejected"
+      ? [`${files[index].name}: ${result.reason instanceof Error ? result.reason.message : "ошибка загрузки"}`]
+      : []);
+    if (failed.length) window.alert(`Не удалось загрузить ${failed.length} файл(а):\n${failed.join("\n")}`);
+  };
+  const newNb = async (title: string) => {
+    try {
+      const created = await createNotebook(title);
+      setNbs((list) => [...list, created]); setData((d) => ({ ...d, [created.id]: empty() })); setNb(created.id); setOpen(null);
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось создать блокнот"); }
+  };
+  const openSource = async (id: number, loc: Loc = {}) => {
+    const source = sources.find((item) => item.id === id);
+    if (!source) return;
+    try {
+      const chunks = await getSourceContent(id);
+      let materialized: Source = source.kind === "audio"
+        ? { ...source, lines: chunks.map((c) => ({ t: c.start_s ?? 0, s: c.text })), dur: chunks[chunks.length - 1]?.end_s ?? 0 }
+        : { ...source, paras: chunks.map((c) => ({ pg: c.page ?? 1, t: c.text })) };
+      if (source.kind === "audio") {
+        const mediaKey = `${key}:${id}`;
+        const file = await getSourceFile(id);
+        await localMedia(mediaKey, new File([file], source.title));
+        materialized = { ...materialized, mediaKey };
+      }
+      setData((d) => ({ ...d, [nb]: { ...(d[String(nb)] ?? empty()), sources: (d[String(nb)]?.sources ?? []).map((s) => s.id === id ? materialized : s) } }));
+      setOpen({ id, loc }); setTab("src"); setView("view");
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось открыть источник"); }
+  };
+  const openCite = (c: Cite) => { void openSource(c.id, c.loc); };
 
   if (!loaded) return null;
+  if (!nbs.length) return <div className="grid h-dvh place-items-center p-6 text-center text-warn" role="alert">{workspaceError || "Не удалось подключиться к API"}</div>;
   const scope = sources.filter((s) => s.active && s.status === "ready").length;
   const show = (v: View) => (view === v ? "flex" : "hidden md:flex");
 
@@ -155,25 +282,26 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
           <Sidebar notebooks={nbs} nb={nb} sources={sources} user={user} onSettings={() => setSettings(true)}
             onNb={(id) => { setNb(id); setOpen(null); setVoice(false); }} onNewNb={newNb}
             onFiles={addFiles}
-            onToggle={(id) => upd(id, (s) => ({ ...s, active: !s.active }))}
-            onOpen={(id) => { setOpen({ id, loc: {} }); setTab("src"); setView("view"); }}
-            onRetry={(id) => upd(id, (s) => ({ ...s, status: "queued", progress: 0, active: false, reason: undefined }))}
-            onDelete={(id) => { const mediaKey = sources.find((s) => s.id === id)?.mediaKey; if (mediaKey) void localMedia(mediaKey, null).catch(() => {}); patch((r) => ({ ...r, sources: r.sources.filter((s) => s.id !== id) })); if (open?.id === id) setOpen(null); }} />
+            onToggle={(id) => { const source = sources.find((s) => s.id === id); if (source) void setSourceActive(id, !source.active).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
+            onOpen={(id) => { void openSource(id); }}
+            onRetry={(id) => { void retrySource(id).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
+            onCancel={(id) => { void cancelSource(id).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
+            onDelete={(id) => { const mediaKey = sources.find((s) => s.id === id)?.mediaKey; void deleteSource(id).then(() => { if (mediaKey) void localMedia(mediaKey, null).catch(() => {}); patch((r) => ({ ...r, sources: r.sources.filter((s) => s.id !== id) })); if (open?.id === id) setOpen(null); }).catch((error) => window.alert(error.message)); }} />
         </div>
         <div className={`${show("chat")} min-h-0 min-w-0 flex-col [&>*]:flex-1`}>
-          <Chat title={nbs.find((b) => b.id === nb)?.title ?? ""} msgs={msgs} scope={scope} onAsk={ask} onCite={openCite}
-            onSave={(m) => { addNote(plain(m), undefined, undefined, "assistant"); openNotes(); }}
-            onVoiceTurn={voiceTurn} voice={voice} setVoice={setVoice}
+          <Chat title={nbs.find((b) => b.id === nb)?.title ?? ""} notebookId={nb} msgs={msgs} scope={scope} onAsk={ask} onCite={openCite}
+            onSave={(m) => { void addNote(plain(m), undefined, undefined, "assistant"); openNotes(); }}
+            onVoiceResult={() => { void getMessages(nb).then((items) => setData((d) => ({ ...d, [nb]: { ...(d[String(nb)] ?? empty()), msgs: items.map(toMessage) } }))).catch(() => {}); }} voice={voice} setVoice={setVoice}
             left={layout.l} right={layout.r} onLeft={() => setLayout({ ...layout, l: !layout.l })} onRight={() => setLayout({ ...layout, r: !layout.r })}
             mode={prefs.mode} onTheme={cycleTheme} />
         </div>
         <aside className={`${show("view")} min-h-0 min-w-0 flex-col overflow-auto border-l border-line bg-panel ${layout.r ? "p-4" : "p-4 md:invisible md:overflow-hidden md:border-0 md:p-0"}`}>
           <RightPanel tab={tab} setTab={setTab}>
             {tab === "src" && <Viewer source={sources.find((s) => s.id === open?.id)} loc={open?.loc} onClip={(t, cite) => { addNote(t, cite.tip, cite); setTab("notes"); }} />}
-            {tab === "notes" && <Notes notes={notes} onCite={openCite} onAdd={(t) => addNote(t)}
-              onEdit={(id, t) => patch((r) => ({ ...r, notes: r.notes.map((n) => (n.id === id ? { ...n, text: t } : n)) }))}
-              onDelete={(id) => patch((r) => ({ ...r, notes: r.notes.filter((n) => n.id !== id) }))} />}
-            {tab === "studio" && <Studio arts={arts} scope={scope} onMake={make} onVoice={() => { setVoice(true); setView("chat"); }} />}
+            {tab === "notes" && <Notes notes={notes} onCite={openCite} onAdd={(t) => { void addNote(t); }}
+              onEdit={(id, text) => { void updateNote(nb, id, text).then(() => patch((r) => ({ ...r, notes: r.notes.map((n) => n.id === id ? { ...n, text } : n) }))).catch((error) => window.alert(error.message)); }}
+              onDelete={(id) => { void deleteNote(nb, id).then(() => patch((r) => ({ ...r, notes: r.notes.filter((n) => n.id !== id) }))).catch((error) => window.alert(error.message)); }} />}
+            {tab === "studio" && <Studio arts={arts} scope={scope} onMake={make} onVoice={() => { setVoice(true); setView("chat"); }} onLoadAudio={(id) => { void loadArtifactAudio(id); }} />}
           </RightPanel>
         </aside>
       </div>
@@ -185,8 +313,8 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
         ))}
       </nav>
       <Settings open={settings} onClose={() => setSettings(false)} user={user} prefs={prefs} onPrefs={setPrefs}
-        onName={(name) => setUser({ ...user, name })}
-        onLogout={() => { setSettings(false); setUser(null); }} />
+        onName={async (name) => { try { setUser(await updateProfileName(name)); } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить профиль"); } }}
+        onLogout={() => { setSettings(false); void apiLogout().finally(() => setUser(null)); }} />
     </div>
   );
 }

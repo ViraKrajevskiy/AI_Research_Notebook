@@ -22,7 +22,7 @@ function Seg<T extends string>({ items, value, onChange }: { items: [T, string][
 }
 const H = ({ children }: { children: React.ReactNode }) => <h3 className="mb-2 text-[13px] font-semibold text-muted">{children}</h3>;
 
-type Props = { open: boolean; onClose: () => void; user: User; prefs: Prefs; onPrefs: (p: Prefs) => void; onName: (n: string) => void; onLogout: () => void };
+type Props = { open: boolean; onClose: () => void; user: User; prefs: Prefs; onPrefs: (p: Prefs) => void; onName: (n: string) => Promise<void>; onLogout: () => void };
 
 export default function Settings({ open, onClose, user, prefs, onPrefs, onName, onLogout }: Props) {
   const { t } = useI18n();
@@ -44,7 +44,7 @@ export default function Settings({ open, onClose, user, prefs, onPrefs, onName, 
       </div>
       <div className="flex flex-col gap-5 px-[22px] pb-[22px] pt-[18px]">
         <section><H>{s.profile}</H>
-          <label className="field">{s.name}<input key={user.name} className="input" defaultValue={user.name} onBlur={(e) => e.target.value.trim() && onName(e.target.value.trim())} /></label>
+          <label className="field">{s.name}<input key={user.name} className="input" defaultValue={user.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== user.name) void onName(name); }} /></label>
           <p className="mt-1.5 text-xs text-muted">{user.email}</p></section>
         <section><H>{s.language}</H><LangToggle full /></section>
         <section><H>{t.model.label}</H><ModelPicker variant="plain" /></section>

@@ -4,7 +4,7 @@ import type { Cite, Note } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { Icon } from "./ui";
 
-type Props = { notes: Note[]; onCite: (cite: Cite) => void; onAdd: (t: string) => void; onEdit: (id: number, t: string) => void; onDelete: (id: number) => void };
+type Props = { notes: Note[]; onCite: (cite: Cite) => void; onAdd: (t: string) => void; onEdit: (id: string, t: string) => void; onDelete: (id: string) => void };
 
 export default function Notes({ notes, onCite, onAdd, onEdit, onDelete }: Props) {
   const { t: dict, f } = useI18n();

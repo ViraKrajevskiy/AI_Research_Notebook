@@ -1,18 +1,24 @@
 "use client";
+import { useEffect } from "react";
 import { usePersisted } from "./usePersisted";
 
 export type Tier = "fast" | "balanced" | "accurate";
 
-/** Демо-список. Позже заменить ответом бэкенда (GET /models), id оставить как есть. */
+/** Выбор AI-провайдера; ключи остаются на backend и никогда не попадают в браузер. */
 export const MODELS: { id: string; name: string; tier: Tier }[] = [
-  { id: "claude-haiku", name: "Claude Haiku", tier: "fast" },
-  { id: "claude-sonnet", name: "Claude Sonnet", tier: "balanced" },
-  { id: "claude-opus", name: "Claude Opus", tier: "accurate" },
+  { id: "gemini", name: "Gemini", tier: "balanced" },
+  { id: "groq", name: "Groq", tier: "fast" },
+  { id: "openai", name: "OpenAI", tier: "accurate" },
+  { id: "zehn", name: "Zehn", tier: "balanced" },
+  { id: "mock", name: "Тестовый режим", tier: "fast" },
 ];
-export const DEFAULT_MODEL = "claude-sonnet";
+// Keep a fresh local install usable without real provider credentials.
+export const DEFAULT_MODEL = "mock";
 
 /** Выбранная модель хранится в localStorage (arn.model). Читать можно в любом компоненте. */
 export function useModel(): [string, (id: string) => void] {
-  const [id, setId] = usePersisted<string>("arn.model", DEFAULT_MODEL);
-  return [MODELS.some((m) => m.id === id) ? id : DEFAULT_MODEL, setId];
+  const [id, setId, ready] = usePersisted<string>("arn.model", DEFAULT_MODEL);
+  const valid = MODELS.some((m) => m.id === id);
+  useEffect(() => { if (ready && !valid) setId(DEFAULT_MODEL); }, [ready, valid, id, setId]);
+  return [valid ? id : DEFAULT_MODEL, setId];
 }

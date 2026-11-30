@@ -1,18 +1,18 @@
 "use client";
 import { useRef, useState } from "react";
-import { ACCEPT, MAX_MB, checkFile, type FileError } from "@/lib/mock";
+import { ACCEPT, MAX_MB, checkFile, type FileError } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
 import type { Notebook, Source, User } from "@/lib/types";
 import { Logo } from "./AuthScreen";
 import { Icon } from "./ui";
 
 type Props = {
-  notebooks: Notebook[]; nb: string; sources: Source[]; user: User;
-  onNb: (id: string) => void; onNewNb: (title: string) => void; onFiles: (f: File[]) => void;
-  onToggle: (id: number) => void; onOpen: (id: number) => void; onRetry: (id: number) => void; onDelete: (id: number) => void; onSettings: () => void;
+  notebooks: Notebook[]; nb: number; sources: Source[]; user: User;
+  onNb: (id: number) => void; onNewNb: (title: string) => void; onFiles: (f: File[]) => void;
+  onToggle: (id: number) => void; onOpen: (id: number) => void; onRetry: (id: number) => void; onCancel: (id: number) => void; onDelete: (id: number) => void; onSettings: () => void;
 };
 
-export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, onFiles, onToggle, onOpen, onRetry, onDelete, onSettings }: Props) {
+export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, onFiles, onToggle, onOpen, onRetry, onCancel, onDelete, onSettings }: Props) {
   const { t, f } = useI18n();
   const s0 = t.sidebar;
   const [adding, setAdding] = useState(false);
@@ -40,13 +40,14 @@ export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, o
       <div className="flex items-center gap-2.5 px-4 pb-1.5 pt-[18px] font-semibold"><Logo /> Research Notebook</div>
 
       <div className="border-b border-line px-4 pb-3 pt-2">
-        <label className="mb-1 block text-xs text-muted" htmlFor="nb">{s0.notebook}</label>
+        <label className="mb-1 block text-xs text-muted" htmlFor="nb">{s0.projectNotebook}</label>
         <div className="flex gap-2">
-          <select id="nb" value={nb} onChange={(e) => onNb(e.target.value)} className="select min-w-0 flex-1">
+          <select id="nb" value={nb || ""} onChange={(e) => onNb(Number(e.target.value))} className="select min-w-0 flex-1">
             {notebooks.map((b) => <option key={b.id} value={b.id} className="bg-panel text-ink">{b.title}</option>)}
           </select>
           <button onClick={() => setAdding(!adding)} aria-expanded={adding} aria-label={s0.newNotebook} title={s0.newNotebook} className="btn w-9 px-0"><Icon n={adding ? "close" : "plus"} /></button>
         </div>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted">{s0.projectHelp}</p>
         {adding && (
           <form onSubmit={create} className="mt-2 flex gap-2">
             <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={s0.notebookName} aria-label={s0.notebookName}
@@ -55,6 +56,7 @@ export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, o
           </form>
         )}
         <p className="mt-2 text-xs text-muted">{f(s0.active, { n, total: sources.length })}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted">{s0.activeHelp}</p>
       </div>
 
       <div className={`min-h-0 flex-1 space-y-2 overflow-auto p-3 ${drag ? "bg-soft" : ""}`}
@@ -83,11 +85,13 @@ export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, o
                 <button className="icon-btn" title={s0.reindex} aria-label={s0.reindex} onClick={() => onRetry(s.id)}><Icon n="retry" size={14} /></button>
                 <button className="btn btn-ghost btn-danger btn-sm w-7 px-0" onClick={() => onDelete(s.id)} aria-label={f(s0.deleteAria, { title: s.title })} title={t.common.delete}><Icon n="trash" size={14} /></button></div>
             )}
-            {s.status === "queued" && <p className="text-xs text-muted">{s0.queued}</p>}
+            {s.status === "queued" && <div className="mt-1.5 flex items-center gap-2 text-xs text-muted"><span className="mr-auto">{s0.queued}</span><button className="btn btn-sm" onClick={() => onCancel(s.id)}>{s0.stop}</button><button className="btn btn-ghost btn-danger btn-sm" onClick={() => onDelete(s.id)}>{t.common.delete}</button></div>}
             {s.status === "processing" && (<>
-              <p className="mt-1.5 text-xs text-muted">{s.progress ? f(s0.processing, { p: s.progress }) : s0.queued}</p>
+              <p className="mt-1.5 text-xs text-muted">{s.progress ? f(s0.processing, { p: s.progress }) : s0.processingState}</p>
               <div className="mt-2 h-1.5 overflow-hidden rounded bg-line"><i className="block h-full bg-accent transition-all" style={{ width: `${s.progress}%` }} /></div>
+              <div className="mt-2 flex gap-2"><button className="btn btn-sm" onClick={() => onCancel(s.id)}>{s0.stop}</button><button className="btn btn-ghost btn-danger btn-sm" onClick={() => onDelete(s.id)}>{t.common.delete}</button></div>
             </>)}
+            {s.status === "cancelled" && <div className="mt-1.5 flex items-center gap-2 text-xs text-muted"><span className="mr-auto">{s0.cancelled}</span><button className="btn btn-sm" onClick={() => onRetry(s.id)}><Icon n="retry" size={14} />{s0.retry}</button><button className="btn btn-ghost btn-danger btn-sm" onClick={() => onDelete(s.id)}>{t.common.delete}</button></div>}
             {s.status === "failed" && (
               <div className="mt-1.5 text-xs text-warn">{s.reasonKey ? s0.reasons[s.reasonKey] : s.reason}
                 <div className="mt-1.5 flex gap-1">

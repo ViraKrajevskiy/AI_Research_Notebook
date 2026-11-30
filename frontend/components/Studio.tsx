@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { KINDS } from "@/lib/mock";
+import { KINDS } from "@/lib/config";
 import type { ArtKind, Artifact } from "@/lib/types";
 import { Icon } from "./ui";
 
-type Props = { arts: Artifact[]; scope: number; onMake: (k: ArtKind) => void; onVoice: () => void };
+type Props = { arts: Artifact[]; scope: number; onMake: (k: ArtKind) => void; onVoice: () => void; onLoadAudio: (id: string) => void };
 
 function Quiz({ a }: { a: Artifact }) {
   const s = useI18n().t.studio;
@@ -31,24 +31,12 @@ function Quiz({ a }: { a: Artifact }) {
 
 function Audio({ a, onVoice }: { a: Artifact; onVoice: () => void }) {
   const s = useI18n().t.studio;
-  const [cur, setCur] = useState(-1);
-  const [play, setPlay] = useState(false);
-  useEffect(() => {
-    if (!play) return;
-    const i = setInterval(() => setCur((c) => {
-      if (c + 1 >= a.lines.length) { setPlay(false); return -1; }
-      return c + 1;
-    }), 2500);
-    return () => clearInterval(i);
-  }, [play, a.lines.length]);
   return (
     <div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => { if (!play && cur < 0) setCur(0); setPlay(!play); }}><Icon n={play ? "pause" : "play"} size={14} />{play ? s.pause : s.showDialog}</button>
-        <button className="btn" onClick={() => { setPlay(false); onVoice(); }}>{s.interrupt}</button>
-      </div>
+      {a.audioUrl ? <audio className="mb-3 w-full" controls src={a.audioUrl} /> : <p className="mb-3 text-sm text-muted">Аудиофайл ещё не загружен.</p>}
+      <button className="btn mb-3" onClick={onVoice}>{s.interrupt}</button>
       {a.lines.map((l, i) => (
-        <p key={i} className={`mb-1 rounded-lg p-2.5 font-serif ${i === cur ? "bg-mark text-mark-ink" : ""}`}>
+        <p key={i} className="mb-1 rounded-lg p-2.5 font-serif">
           <span className="block font-sans text-[11px] text-muted">{l.sp && l.sp.length === 1 ? `${s.host} ${l.sp}` : l.sp}</span>{l.t}
         </p>
       ))}
@@ -56,16 +44,17 @@ function Audio({ a, onVoice }: { a: Artifact; onVoice: () => void }) {
   );
 }
 
-export default function Studio({ arts, scope, onMake, onVoice }: Props) {
+export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio }: Props) {
   const { t, f } = useI18n();
   const s = t.studio;
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const a = arts.find((x) => x.id === open);
   if (a && a.status === "ready") return (
     <div>
       <button className="btn btn-ghost btn-sm mb-3 -ml-2" onClick={() => setOpen(null)}><Icon n="back" size={14} />{s.back}</button>
       <h3 className="mb-1 font-display text-[19px] font-semibold">{s.kinds[a.kind] ?? a.title}</h3>
       <p className="mb-3 text-xs text-muted">{s.demoLabel}</p>
+      {a.tokensUsed !== undefined && <p className="mb-3 text-xs text-muted">{f(s.tokens, { n: a.tokensUsed, mark: a.tokensEstimated ? "≈" : "" })}</p>}
       {a.quiz ? <Quiz a={a} /> : a.kind === "audio" ? <Audio a={a} onVoice={onVoice} /> :
         a.lines.map((l, i) => <p key={i} className="mb-2 font-serif leading-relaxed" style={{ fontSize: "var(--read)" }}>{l.t}</p>)}
     </div>
@@ -87,8 +76,9 @@ export default function Studio({ arts, scope, onMake, onVoice }: Props) {
             <li key={x.id} className="rounded-xl border border-line bg-bg p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">{s.kinds[x.kind] ?? x.title}</span>
-                {x.status === "ready" ? <button className="btn btn-sm" onClick={() => setOpen(x.id)}>{s.open}</button> : <span className="text-xs text-muted">{f(s.generating, { p: x.progress })}</span>}
+                {x.status === "ready" ? <button className="btn btn-sm" onClick={() => { setOpen(x.id); if (x.kind === "audio" && !x.audioUrl) onLoadAudio(x.id); }}>{s.open}</button> : x.status === "failed" ? <span role="alert" className="text-xs text-warn">{x.error ?? "Не удалось создать материал"}</span> : <span className="text-xs text-muted">{f(s.generating, { p: x.progress })}</span>}
               </div>
+              {x.tokensUsed !== undefined && x.status === "ready" && <p className="mt-1 text-xs text-muted">{f(s.tokens, { n: x.tokensUsed, mark: x.tokensEstimated ? "≈" : "" })}</p>}
               {x.status === "generating" && <div className="mt-2 h-1.5 overflow-hidden rounded bg-line"><i className="block h-full bg-accent transition-all" style={{ width: `${x.progress}%` }} /></div>}
             </li>
           ))}
