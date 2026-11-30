@@ -49,6 +49,8 @@ Thumbs.db
 
 # Прочее
 AGENTS.md
-.env
+
 .env.*
-!.env.example
+backend/test.txt
+
+backend/uploads/

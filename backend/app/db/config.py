@@ -1,10 +1,13 @@
+﻿from dotenv import load_dotenv
+
+load_dotenv()
+
 import os
 from pathlib import Path
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 
-# backend/.env (config.py лежит в backend/app/db/)
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 DB_USER = os.getenv("DB_USER", "postgres")

@@ -1,0 +1,6 @@
+﻿openai<2
+pypdf
+python-docx
+pgvector
+python-multipart
+python-dotenv

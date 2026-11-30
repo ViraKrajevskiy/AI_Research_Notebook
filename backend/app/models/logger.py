@@ -54,13 +54,13 @@ def write_audit(session, flush_context):
         })
 
     for obj in session.new:
-        if isinstance(obj, AuditLog):
+        if isinstance(obj, AuditLog) or obj.__tablename__ == "chunks":
             continue
         cols = inspect(obj).mapper.column_attrs
         add(obj, "create", {a.key: {"new": _s(getattr(obj, a.key))} for a in cols})
 
     for obj in session.dirty:
-        if isinstance(obj, AuditLog) or not session.is_modified(obj):
+        if isinstance(obj, AuditLog) or obj.__tablename__ == "chunks" or not session.is_modified(obj):
             continue
         state = inspect(obj)
         changes = {}
@@ -77,7 +77,7 @@ def write_audit(session, flush_context):
             add(obj, "update", changes)
 
     for obj in session.deleted:
-        if isinstance(obj, AuditLog):
+        if isinstance(obj, AuditLog) or obj.__tablename__ == "chunks":
             continue
         add(obj, "delete", None)
 
