@@ -15,6 +15,7 @@
 
 ## Главные документы
 
+- [Как устроен проект: технологии и потоки данных](PROJECT_OVERVIEW.md) — объяснение стека, компонентов, RAG, голосового режима и запуска.
 - [Требования](requirements/ai_research_notebook_requirements.pdf)
 - [Статус реализации](planning/phases.md)
 - [Выбранные технологии](planning/Functions.md)

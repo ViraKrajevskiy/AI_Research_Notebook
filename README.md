@@ -77,6 +77,7 @@ For the UI, run `npm ci` and `npm run dev` in `frontend`. Configure a local reve
 
 ## Project documentation
 
+- [Обзор проекта и технологий](about_project/PROJECT_OVERVIEW.md) — как связаны фронтенд, API, база, очередь, AI, поиск и голосовые функции.
 See [about_project/README.md](about_project/README.md) for the requirements PDF, implementation phases, and current-state diagrams. Current diagrams describe implemented behavior; older target-design diagrams and Draw.io backups are kept in the archive.
 See [LOCAL-COMMANDS.md](LOCAL-COMMANDS.md) for a short list of common start and log commands.
 
