@@ -51,6 +51,7 @@ Thumbs.db
 
 # Прочее
 AGENTS.md
+test-data/manual-upload-limit/over-limit.pdf
 
 .env.*
 backend/test.txt

@@ -8,18 +8,41 @@ from secrets import token_urlsafe
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi import HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, Field, field_validator
 from app.api.routes.notebooks import owned_notebook
 from app.core.deps import get_current_user
 from app.db.database import Session as SessionLocal
 from app.llm import zehn
 from app.models.rag import Notebook
 from app.rag.search import answer
+from app.validators import required_text
 from app.api.routes.chat import _recent_history, _store_turn
 
 api_router = APIRouter(tags=["voice"])
 ws_router = APIRouter(prefix="/ws")
 MAX_AUDIO_BYTES = 50 * 1024 * 1024
+MAX_SPEECH_CHARS = 4096
 log = logging.getLogger(__name__)
+
+
+class SpeechRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_SPEECH_CHARS)
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        return required_text(value)
+
+
+@api_router.post("/voice/speech")
+def speech(payload: SpeechRequest, user=Depends(get_current_user)):
+    try:
+        audio = zehn.speak(payload.text)
+    except Exception as exc:
+        log.warning("Answer speech failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось озвучить ответ. Проверь доступность Zehn TTS.") from exc
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 async def _reject_voice(websocket: WebSocket, reason: str, detail: str) -> None:

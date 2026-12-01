@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Cite, Note } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { Icon } from "./ui";
+import MarkdownContent from "./MarkdownContent";
 
 type Props = {
   notes: Note[];
@@ -20,13 +21,16 @@ function NoteCard({ note, onCite, onEdit, onDelete }: {
   const [text, setText] = useState(note.text);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
   useEffect(() => { setText(note.text); }, [note.text]);
 
   const save = async () => {
     const value = text.trim();
     if (!value || value === note.text || saving) return;
     setSaving(true);
-    setSaved(await onEdit(note.id, value));
+    const ok = await onEdit(note.id, value);
+    setSaved(ok);
+    if (ok) setEditing(false);
     setSaving(false);
   };
 
@@ -34,13 +38,16 @@ function NoteCard({ note, onCite, onEdit, onDelete }: {
     <article className="min-w-0 rounded-xl border border-line bg-bg p-3">
       {note.cite && <button className="btn btn-sm mb-2" onClick={() => onCite(note.cite!)}><Icon n="book" size={14} />{dict.openFragment}</button>}
       {(note.fromKey || note.from) && <p className="mb-1.5 text-xs text-muted">{f(dict.from, { from: note.fromKey ? dict.fromAssistant : note.from! })}</p>}
-      <label className="sr-only" htmlFor={`note-${note.id}`}>{dict.textAria}</label>
-      <textarea id={`note-${note.id}`} className="w-full min-w-0 resize-y bg-transparent font-serif leading-relaxed outline-none" rows={3}
-        value={text} onChange={(event) => { setText(event.target.value); setSaved(false); }} />
+      {editing ? <>
+        <label className="sr-only" htmlFor={`note-${note.id}`}>{dict.textAria}</label>
+        <textarea id={`note-${note.id}`} className="w-full min-w-0 resize-y bg-transparent font-serif leading-relaxed outline-none" rows={3}
+          value={text} onChange={(event) => { setText(event.target.value); setSaved(false); }} />
+      </> : <MarkdownContent text={text} />}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button className="btn btn-sm" onClick={() => void save()} disabled={saving || !text.trim() || text.trim() === note.text}>
+        <button className="btn btn-sm" onClick={() => setEditing(!editing)}>{editing ? dict.preview : dict.edit}</button>
+        {editing && <button className="btn btn-sm" onClick={() => void save()} disabled={saving || !text.trim() || text.trim() === note.text}>
           {saving ? dict.saving : dict.saveChanges}
-        </button>
+        </button>}
         {saved && <span role="status" className="text-xs text-accent">{dict.saved}</span>}
         <button className="btn btn-ghost btn-danger btn-sm ml-auto" onClick={() => onDelete(note.id)}><Icon n="trash" size={14} />{dict.delete}</button>
       </div>

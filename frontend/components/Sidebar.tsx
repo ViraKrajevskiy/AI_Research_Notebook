@@ -10,13 +10,14 @@ import SelectMenu from "./SelectMenu";
 type Props = {
   notebooks: Notebook[]; nb: number; sources: Source[]; user: User;
   onNb: (id: number) => void; onNewNb: (title: string) => void; onFiles: (f: File[]) => void;
-  onToggle: (id: number) => void; onOpen: (id: number) => void; onRetry: (id: number) => void; onCancel: (id: number) => void; onDelete: (id: number) => void; onSettings: () => void;
+  onToggle: (id: number) => void; onFavorite: (id: number) => void; onOpen: (id: number) => void; onRetry: (id: number) => void; onCancel: (id: number) => void; onDelete: (id: number) => void; onSettings: () => void;
 };
 
-export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, onFiles, onToggle, onOpen, onRetry, onCancel, onDelete, onSettings }: Props) {
+export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, onFiles, onToggle, onFavorite, onOpen, onRetry, onCancel, onDelete, onSettings }: Props) {
   const { t, f } = useI18n();
   const s0 = t.sidebar;
   const [adding, setAdding] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [title, setTitle] = useState("");
   const [errs, setErrs] = useState<FileError[]>([]);
   const [drag, setDrag] = useState(false);
@@ -31,6 +32,8 @@ export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, o
   const discardRecording = useRef(false);
   const file = useRef<HTMLInputElement>(null);
   const n = sources.filter((s) => s.active && s.status === "ready").length;
+  const favoriteCount = sources.filter((s) => s.favorite).length;
+  const visibleSources = favoritesOnly ? sources.filter((s) => s.favorite) : sources;
   const ini = user.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   const take = (list: FileList | null) => {
@@ -171,13 +174,21 @@ export default function Sidebar({ notebooks, nb, sources, user, onNb, onNewNb, o
           {recordError && <p className="mt-2 text-xs text-warn" role="alert">{recordError}</p>}
         </section>
         {errs.length > 0 && <ul role="alert" className="space-y-1 text-xs text-warn">{errs.map((e) => <li key={e.k + e.name}>{f(s0[e.k], { name: e.name, ext: e.ext, mb: e.mb })}</li>)}</ul>}
+        {sources.length > 0 && <div className="flex gap-1.5" role="group" aria-label={s0.sourceFilter}>
+          <button type="button" aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)} className={`btn btn-sm flex-1 justify-center ${!favoritesOnly ? "border-accent bg-soft" : ""}`}>{s0.allSources} · {sources.length}</button>
+          <button type="button" aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(true)} className={`btn btn-sm flex-1 justify-center ${favoritesOnly ? "border-accent bg-soft" : ""}`}><Icon n="starFilled" size={13} />{s0.favorites} · {favoriteCount}</button>
+        </div>}
         {sources.length === 0 && <p className="px-1 pt-2 text-xs text-muted">{s0.empty}</p>}
-        {sources.map((s) => (
+        {favoritesOnly && favoriteCount === 0 && <p className="px-1 pt-2 text-xs text-muted">{s0.noFavorites}</p>}
+        {visibleSources.map((s) => (
           <div key={s.id} className={`min-w-0 rounded-xl border border-line bg-panel p-2.5 shadow-sm ${s.active ? "" : "opacity-60"}`}>
             <div className="flex items-start gap-2">
               <input type="checkbox" className="check mt-0.5" checked={s.active} disabled={s.status !== "ready"}
                 onChange={() => onToggle(s.id)} aria-label={f(s0.useInAnswers, { title: s.title })} />
               <span className="min-w-0 flex-1 break-words font-medium leading-snug">{s.title}</span>
+              <button type="button" onClick={() => onFavorite(s.id)} className={`icon-btn h-7 w-7 shrink-0 ${s.favorite ? "text-accent" : "text-muted"}`} aria-pressed={!!s.favorite} aria-label={f(s.favorite ? s0.removeFavorite : s0.addFavorite, { title: s.title })} title={f(s.favorite ? s0.removeFavorite : s0.addFavorite, { title: s.title })}>
+                <Icon n={s.favorite ? "starFilled" : "star"} size={16} />
+              </button>
               <span className="shrink-0 rounded-full bg-soft px-2 py-px text-[11px] text-muted">{s.kind}</span>
             </div>
             {s.status === "ready" && (

@@ -1,4 +1,6 @@
-﻿import os
+﻿import glob
+import os
+import re
 import subprocess
 import tempfile
 import time
@@ -38,12 +40,51 @@ def _split_text(text, page):
     return out
 
 
+def _split_markdown(text):
+    sections, headings, lines = [], [], []
+    fenced = False
+
+    def flush():
+        body = "\n".join(lines).strip()
+        if body:
+            sections.append((" / ".join(part for part in headings if part), body))
+        lines.clear()
+
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("```", "~~~")):
+            fenced = not fenced
+            lines.append(line)
+            continue
+        heading = re.match(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$", line)
+        if heading and not fenced:
+            flush()
+            level = len(heading.group(1))
+            headings[:] = headings[:level - 1]
+            headings.extend([""] * (level - len(headings)))
+            headings[level - 1] = heading.group(2).strip()
+            continue
+        lines.append(line)
+    flush()
+
+    chunks = []
+    for section, body in sections:
+        for chunk in _split_text(body, None):
+            if section:
+                chunk["text"] = f"# {section}\n\n{chunk['text']}"
+            chunk["page"] = len(chunks) + 1
+            chunks.append(chunk)
+    return chunks
+
+
 def extract_doc(path):
     ext = os.path.splitext(path)[1].lower()
     if ext == ".pdf":
         pages = [(i + 1, p.extract_text() or "") for i, p in enumerate(PdfReader(path).pages)]
     elif ext == ".docx":
         pages = [(None, "\n".join(p.text for p in Document(path).paragraphs))]
+    elif ext == ".md":
+        return _split_markdown(open(path, encoding="utf-8", errors="ignore").read())
     else:
         pages = [(None, open(path, encoding="utf-8", errors="ignore").read())]
     return [c for page, text in pages for c in _split_text(text, page)]
@@ -76,12 +117,18 @@ def extract_audio(path, should_cancel=None):
             with open(log_path, "rb") as log_file:
                 details = log_file.read()[-1500:].decode("utf-8", errors="replace").strip()
             raise RuntimeError(f"FFmpeg не смог обработать аудио: {details or 'неподдерживаемый или повреждённый файл'}")
+        segment_paths = sorted(glob.glob(os.path.join(tmp, "p_*.mp3")))
+        if not segment_paths:
+            raise RuntimeError("FFmpeg не создал аудиосегменты: файл пустой или не содержит аудиодорожку")
+
         segs = []
-        for i, name in enumerate(sorted(os.listdir(tmp))):
+        for i, path in enumerate(segment_paths):
             if should_cancel and should_cancel():
                 raise IngestionCancelled()
             offset = i * PIECE_SECONDS
-            for s in zehn.transcribe(os.path.join(tmp, name)):
+            if os.path.getsize(path) == 0:
+                continue
+            for s in zehn.transcribe(path):
                 if should_cancel and should_cancel():
                     raise IngestionCancelled()
                 segs.append({**s, "start": s["start"] + offset, "end": s["end"] + offset})

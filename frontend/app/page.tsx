@@ -15,7 +15,7 @@ import { applyPrefs } from "@/lib/theme";
 import type { ArtKind, Cite, Loc, NbData, Msg, Notebook, Prefs, Source, Tab, User } from "@/lib/types";
 import { localMedia } from "@/lib/media";
 import { usePersisted } from "@/lib/usePersisted";
-import { cancelSource, createArtifact, createNote, createNotebook, deleteArtifact, deleteNote, deleteSource, getArtifactAudio, getArtifacts, getMessages, getNotes, getNotebooks, getSettings, getSourceContent, getSourceFile, getSources, logout as apiLogout, retrySource, restoreSession, setSourceActive, streamAsk, updateNote, updateProfileName, updateSettings, uploadSource, type AccountSettings, type ArtifactRecord, type NoteRecord, type SourceRecord, type StoredMessage } from "@/lib/api";
+import { cancelSource, createArtifact, createNote, createNotebook, deleteArtifact, deleteNote, deleteSource, getArtifactAudio, getArtifacts, getMessages, getNotes, getNotebooks, getSettings, getSourceContent, getSourceFile, getSources, logout as apiLogout, retrySource, restoreSession, setSourceActive, speakText, streamAsk, updateNote, updateProfileName, updateSettings, uploadSource, type AccountSettings, type ArtifactRecord, type NoteRecord, type SourceRecord, type StoredMessage } from "@/lib/api";
 
 type View = "src" | "chat" | "view";
 const NAV: [View, IconName][] = [["src", "book"], ["chat", "chat"], ["view", "layers"]];
@@ -29,7 +29,7 @@ function toSource(s: SourceRecord): NbData["sources"][number] {
 function toMessage(m: StoredMessage): Msg {
   if (m.role === "user") return { role: "q", parts: [m.text] };
   const citations = new Map(m.citations.filter((c) => c.source_id !== null).map((c) => [c.n, {
-    n: c.n, id: c.source_id!, loc: { ...(c.page !== null ? { p: Math.max(0, c.page - 1) } : {}), ...(c.start_s !== null ? { t: c.start_s } : {}) },
+    n: c.n, id: c.source_id!, loc: { ...(c.chunk_idx !== null && c.chunk_idx !== undefined ? { p: c.chunk_idx } : c.page !== null ? { p: Math.max(0, c.page - 1) } : {}), ...(c.start_s !== null ? { t: c.start_s } : {}) },
     tip: c.filename ?? "Источник", quote: c.quote,
   } satisfies Cite]));
   const parts: Msg["parts"] = [];
@@ -133,7 +133,8 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
       if (cancelled) return;
       setData((current) => {
         const previous = current[String(nb)] ?? empty();
-        return { ...current, [nb]: { ...previous, sources: remoteSources.map(toSource), msgs: remoteMessages.map(toMessage), notes: remoteNotes.map(toNote), arts: remoteArtifacts.map(toArtifact) } };
+        const cachedSources = new Map(previous.sources.map((source) => [source.id, source]));
+        return { ...current, [nb]: { ...previous, sources: remoteSources.map((row) => ({ ...cachedSources.get(row.id), ...toSource(row) })), msgs: remoteMessages.map(toMessage), notes: remoteNotes.map(toNote), arts: remoteArtifacts.map(toArtifact) } };
       });
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -200,7 +201,7 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
           msgs[msgs.length - 1] = { role: "a", parts: [streamed] };
           return { ...d, [at]: { ...current, msgs } };
         });
-      }, viaVoice);
+      }, viaVoice, lang);
       const messages = await getMessages(at);
       const converted = messages.map(toMessage);
       setData((d) => ({ ...d, [at]: { ...(d[String(at)] ?? empty()), msgs: converted } }));
@@ -271,6 +272,10 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
   const openSource = async (id: number, loc: Loc = {}) => {
     const source = sources.find((item) => item.id === id);
     if (!source) return;
+    if (source.paras || source.lines) {
+      setOpen({ id, loc }); setTab("src"); setView("view");
+      return;
+    }
     try {
       const chunks = await getSourceContent(id);
       let materialized: Source = source.kind === "audio"
@@ -302,14 +307,15 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
           <Sidebar notebooks={nbs} nb={nb} sources={sources} user={user} onSettings={() => setSettings(true)}
             onNb={(id) => { setNb(id); setOpen(null); setVoice(false); }} onNewNb={newNb}
             onFiles={addFiles}
-            onToggle={(id) => { const source = sources.find((s) => s.id === id); if (source) void setSourceActive(id, !source.active).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
+            onToggle={(id) => { const source = sources.find((s) => s.id === id); if (source) void setSourceActive(id, !source.active).then(() => getSources(nb)).then((rows) => patch((r) => { const cached = new Map(r.sources.map((item) => [item.id, item])); return { ...r, sources: rows.map((row) => ({ ...cached.get(row.id), ...toSource(row) })) }; })).catch((error) => window.alert(error.message)); }}
+            onFavorite={(id) => patch((r) => ({ ...r, sources: r.sources.map((source) => source.id === id ? { ...source, favorite: !source.favorite } : source) }))}
             onOpen={(id) => { void openSource(id); }}
-            onRetry={(id) => { void retrySource(id).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
+            onRetry={(id) => { void retrySource(id).then(() => getSources(nb)).then((rows) => patch((r) => { const cached = new Map(r.sources.map((item) => [item.id, item])); return { ...r, sources: rows.map((row) => ({ ...cached.get(row.id), ...toSource(row) })) }; })).catch((error) => window.alert(error.message)); }}
             onCancel={(id) => { void cancelSource(id).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
             onDelete={(id) => { const mediaKey = sources.find((s) => s.id === id)?.mediaKey; void deleteSource(id).then(() => { if (mediaKey) void localMedia(mediaKey, null).catch(() => {}); patch((r) => ({ ...r, sources: r.sources.filter((s) => s.id !== id) })); if (open?.id === id) setOpen(null); }).catch((error) => window.alert(error.message)); }} />
         </div>
         <div className={`${pane("chat", true)} md:col-start-2 bg-bg [&>*]:min-h-0 [&>*]:flex-1`}>
-          <Chat title={nbs.find((b) => b.id === nb)?.title ?? ""} notebookId={nb} msgs={msgs} scope={scope} onAsk={ask} onCite={openCite}
+          <Chat title={nbs.find((b) => b.id === nb)?.title ?? ""} notebookId={nb} msgs={msgs} scope={scope} onAsk={ask} onCite={openCite} onSpeak={speakText}
             onSave={(m) => { void addNote(plain(m), undefined, firstCitation(m), "assistant"); openNotes(); }}
             onVoiceResult={() => { void getMessages(nb).then((items) => setData((d) => ({ ...d, [nb]: { ...(d[String(nb)] ?? empty()), msgs: items.map(toMessage) } }))).catch(() => {}); }} voice={voice} setVoice={setVoice}
             left={layout.l} right={layout.r} onLeft={() => setLayout({ ...layout, l: !layout.l })} onRight={() => setLayout({ ...layout, r: !layout.r })}

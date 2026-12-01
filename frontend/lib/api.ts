@@ -146,7 +146,7 @@ export async function updateSettings(settings: AccountSettings): Promise<Account
 }
 
 export type SourceRecord = { id: number; title: string; kind: string; status: "queued" | "processing" | "ready" | "failed" | "cancelled"; active: boolean; reason?: string | null };
-export type StoredCitation = { n: number; source_id: number | null; chunk_id?: number | null; filename?: string; quote: string; page: number | null; start_s: number | null; end_s: number | null };
+export type StoredCitation = { n: number; source_id: number | null; chunk_id?: number | null; chunk_idx?: number | null; filename?: string; quote: string; page: number | null; start_s: number | null; end_s: number | null };
 export type StoredMessage = { id: string; role: "user" | "assistant"; text: string; evidence: string; citations: StoredCitation[]; tokens_used: number; tokens_estimated: boolean };
 
 export async function getSources(notebookId: number): Promise<SourceRecord[]> {
@@ -163,13 +163,13 @@ export async function askNotebook(notebookId: number, question: string, viaVoice
   });
 }
 
-export async function streamAsk(notebookId: number, question: string, onToken: (text: string) => void, viaVoice = false): Promise<void> {
+export async function streamAsk(notebookId: number, question: string, onToken: (text: string) => void, viaVoice = false, language: "ru" | "en" | "uz" = "ru"): Promise<void> {
   let sentToken: string | null = null;
   const send = () => {
     sentToken = accessToken;
     return fetch(`${API}/notebooks/${notebookId}/ask/stream`, {
       method: "POST", credentials: "include",
-      headers: { "Content-Type": "application/json", "X-AI-Provider": selectedAIProvider(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+      headers: { "Content-Type": "application/json", "X-AI-Provider": selectedAIProvider(), "X-User-Language": language, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
       body: JSON.stringify({ question, via_voice: viaVoice }),
     });
   };
@@ -241,6 +241,29 @@ export async function retrySource(sourceId: number) {
 
 export async function getSourceContent(sourceId: number) {
   return apiRequest<{ text: string; page: number | null; start_s: number | null; end_s: number | null }[]>(`/sources/${sourceId}/content`);
+}
+
+export async function speakText(text: string): Promise<Blob> {
+  let sentToken: string | null = null;
+  const request = () => {
+    sentToken = accessToken;
+    return fetch(`${API}/voice/speech`, {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json", "X-AI-Provider": selectedAIProvider(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+      body: JSON.stringify({ text }),
+    });
+  };
+  let response = await request();
+  if (response.status === 401) {
+    if (!accessToken || accessToken === sentToken) await renewSession();
+    response = await request();
+  }
+  if (!response.ok) {
+    let message = "Не удалось озвучить ответ";
+    try { const body = await response.json(); if (typeof body.detail === "string") message = body.detail; } catch {}
+    throw new ApiError(message, response.status);
+  }
+  return response.blob();
 }
 
 export async function getSourceFile(sourceId: number): Promise<Blob> {

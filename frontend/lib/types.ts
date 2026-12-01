@@ -1,7 +1,7 @@
 export type Source = {
   id: number; title: string; kind: string; status: "queued" | "ready" | "processing" | "failed" | "cancelled";
   mediaKey?: string; progress?: number; reason?: string; reasonKey?: "password" | "readFail"; active: boolean;
-  paras?: { pg: number; t: string }[]; lines?: { t: number; s: string }[]; dur?: number;
+  paras?: { pg: number; t: string }[]; lines?: { t: number; s: string }[]; dur?: number; favorite?: boolean;
 };
 export type Loc = { p?: number; t?: number };
 export type Cite = { n: number; id: number; loc: Loc; tip: string; quote?: string };

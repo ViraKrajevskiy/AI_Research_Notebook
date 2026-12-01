@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { localMedia } from "@/lib/media";
 import type { Cite, Loc, Source } from "@/lib/types";
 import { Icon } from "./ui";
+import MarkdownContent from "./MarkdownContent";
 
 const fmt = (s: number) => {
   s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), c = s % 60;
@@ -15,8 +16,10 @@ export default function Viewer({ source, loc, onClip, onSaveSource }: { source?:
   const [t, setT] = useState(0);
   const [sel, setSel] = useState<{ text: string; loc: Loc; id: number } | null>(null);
   const [url, setUrl] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const media = useRef<HTMLMediaElement | null>(null);
   const mediaKey = source?.mediaKey;
+  const isMarkdown = source?.title.toLowerCase().endsWith(".md") ?? false;
   useEffect(() => {
     let cancelled = false;
     let objectUrl = "";
@@ -31,6 +34,20 @@ export default function Viewer({ source, loc, onClip, onSaveSource }: { source?:
   const seek = (time: number) => {
     if (media.current && media.current.readyState) media.current.currentTime = time;
     setT(time);
+  };
+  const copySourceText = async () => {
+    if (!source) return;
+    const text = source.paras?.map((p) => p.t).join("\n\n")
+      ?? source.lines?.map((line) => `${fmt(line.t)} ${line.s}`).join("\n")
+      ?? "";
+    if (!text.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+    window.setTimeout(() => setCopyStatus("idle"), 2500);
   };
   const [at, setAt] = useState<Loc | undefined>(loc);
   useEffect(() => setAt(loc), [loc, source?.id]);
@@ -57,7 +74,7 @@ export default function Viewer({ source, loc, onClip, onSaveSource }: { source?:
   );
 
   return (
-    <div onMouseUp={() => {
+    <div className="min-w-0" onMouseUp={() => {
       const selection = window.getSelection();
       const text = selection?.toString().trim();
       const node = selection?.anchorNode;
@@ -66,16 +83,22 @@ export default function Viewer({ source, loc, onClip, onSaveSource }: { source?:
       setSel({ text, id: source.id, loc: block.dataset.paragraph === undefined ? { t: Number(block.dataset.time) } : { p: Number(block.dataset.paragraph) } });
     }}>
       {sel?.id === source.id && onClip && <button className="btn btn-primary btn-sm mb-3" onClick={() => { onClip(sel.text, { n: 1, id: source.id, tip: source.title, quote: sel.text, loc: sel.loc }); setSel(null); window.getSelection()?.removeAllRanges(); }}>{v.clip}</button>}
-      <div className="mb-4 flex min-w-0 items-start gap-2 border-b border-line pb-3.5">
-        <h2 className="min-w-0 flex-1 break-words font-display text-[19px] font-semibold leading-snug">{source.title}</h2>
-        {onSaveSource && <button type="button" className="btn btn-sm shrink-0" onClick={() => onSaveSource(source)}><Icon n="note" size={14} />{v.saveSource}</button>}
+      <div className="mb-4 flex min-w-0 flex-col items-stretch gap-2 border-b border-line pb-3.5">
+        <h2 className="min-w-0 break-words font-display text-[19px] font-semibold leading-snug [overflow-wrap:anywhere]">{source.title}</h2>
+        <div className="flex min-w-0 flex-wrap justify-start gap-2">
+          {(source.paras?.length || source.lines?.length) ? <button type="button" className="btn btn-sm" onClick={() => void copySourceText()}>
+            <Icon n={copyStatus === "copied" ? "check" : "copy"} size={14} />
+            {copyStatus === "copied" ? v.copied : copyStatus === "failed" ? v.copyFailed : v.copySource}
+          </button> : null}
+          {onSaveSource && <button type="button" className="btn btn-sm" onClick={() => onSaveSource(source)}><Icon n="note" size={14} />{v.saveSource}</button>}
+        </div>
       </div>
       <details className="mb-3 rounded-xl border border-line bg-bg p-2.5">
         <summary className="cursor-pointer select-none text-[13px] font-medium">{v.structure}</summary>
         <ul className="mt-2 space-y-1 text-[13px]">
           {source.lines
             ? source.lines.map((l) => <li key={l.t}><button className="rounded text-left text-accent hover:underline" onClick={() => seek(l.t)}>{fmt(l.t)} {l.s.slice(0, 48)}…</button></li>)
-            : source.paras?.map((p, i) => <li key={i}><button className="rounded text-left text-accent hover:underline" onClick={() => setAt({ p: i })}>{source.kind === "md" ? v.section : v.pageShort} {p.pg}: {p.t.slice(0, 48)}…</button></li>)}
+            : source.paras?.map((p, i) => <li key={i}><button className="rounded text-left text-accent hover:underline" onClick={() => setAt({ p: i })}>{isMarkdown ? v.section : v.pageShort} {p.pg}: {p.t.slice(0, 48)}…</button></li>)}
         </ul>
       </details>
       {!source.lines?.length && !source.paras?.length ? <p className="rounded-xl border border-dashed border-line p-4 text-sm leading-relaxed text-muted">{v.emptyContent}</p> : source.lines ? (<>
@@ -95,10 +118,10 @@ export default function Viewer({ source, loc, onClip, onSaveSource }: { source?:
           </div>
         ))}
       </>) : source.paras?.map((p, i) => (
-        <p key={i} data-paragraph={i} ref={(el) => { if (i === at?.p) hl.current = el; }} style={{ fontSize: "var(--read)" }}
+        <div key={i} data-paragraph={i} ref={(el) => { if (i === at?.p) hl.current = el; }} style={{ fontSize: "var(--read)" }}
           className={`mb-3 rounded-md px-2.5 py-2 font-serif leading-[1.65] ${i === at?.p ? "bg-mark text-mark-ink " : ""}`}>
-          <span className="block font-sans text-[11px] text-muted">{source.kind === "md" ? v.section : v.page} {p.pg}</span>{p.t}
-        </p>
+          <span className="mb-1 block font-sans text-[11px] text-muted">{isMarkdown ? v.section : v.page} {p.pg}</span><MarkdownContent text={p.t} />
+        </div>
       ))}
     </div>
   );

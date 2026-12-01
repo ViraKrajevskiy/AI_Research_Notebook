@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { KINDS } from "@/lib/config";
 import type { ArtKind, Artifact } from "@/lib/types";
 import { Icon } from "./ui";
+import MarkdownContent from "./MarkdownContent";
 
 type Props = { arts: Artifact[]; scope: number; onMake: (k: ArtKind) => void; onVoice: () => void; onLoadAudio: (id: string) => void; onDelete: (id: string) => Promise<boolean> };
 
@@ -14,14 +15,14 @@ function Quiz({ a }: { a: Artifact }) {
     <div className="space-y-4">
       {a.quiz?.map((q, i) => (
         <fieldset key={i} className="rounded-xl border border-line p-3">
-          <legend className="px-1 font-medium">{q.q}</legend>
+          <legend className="px-1 font-medium"><MarkdownContent text={q.q} inline /></legend>
           {q.opts.map((o, j) => (
             <label key={j} className="flex items-center gap-2 py-1">
-              <input type="radio" className="h-4 w-4 flex-none cursor-pointer accent-[var(--accent)]" name={`q${a.id}-${i}`} disabled={pick[i] !== undefined} onChange={() => setPick({ ...pick, [i]: j })} />{o}
+              <input type="radio" className="h-4 w-4 flex-none cursor-pointer accent-[var(--accent)]" name={`q${a.id}-${i}`} disabled={pick[i] !== undefined} onChange={() => setPick({ ...pick, [i]: j })} /><MarkdownContent text={o} inline />
             </label>
           ))}
           {pick[i] !== undefined && (
-            <p className={`mt-2 text-[13px] ${pick[i] === q.ok ? "text-accent" : "text-warn"}`}>{pick[i] === q.ok ? s.right : s.wrong}{q.why}</p>
+            <p className={`mt-2 text-[13px] ${pick[i] === q.ok ? "text-accent" : "text-warn"}`}>{pick[i] === q.ok ? s.right : s.wrong}<MarkdownContent text={q.why} inline /></p>
           )}
         </fieldset>
       ))}
@@ -38,7 +39,7 @@ function Audio({ a, onVoice }: { a: Artifact; onVoice: () => void }) {
       <button className="btn mb-3" onClick={onVoice}>{s.interrupt}</button>
       {a.lines.map((l, i) => (
         <p key={i} className={`mb-1 rounded-lg p-2.5 font-serif transition-colors ${l.start_s !== undefined && position >= l.start_s && position < (l.end_s ?? 0) ? "bg-accent/10" : ""}`}>
-          <span className="block font-sans text-[11px] text-muted">{l.sp && l.sp.length === 1 ? `${s.host} ${l.sp}` : l.sp}</span>{l.t}
+          <span className="block font-sans text-[11px] text-muted">{l.sp && l.sp.length === 1 ? `${s.host} ${l.sp}` : l.sp}</span><MarkdownContent text={l.t} inline />
         </p>
       ))}
     </div>
@@ -71,7 +72,7 @@ export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio, onDe
       {a.tokensUsed !== undefined && <p className="mb-3 text-xs text-muted">{f(s.tokens, { n: a.tokensUsed, mark: a.tokensEstimated ? "≈" : "" })}</p>}
       {a.kind === "quiz" ? a.quiz?.length ? <Quiz a={a} /> : <p role="status" className="text-sm text-muted">{s.emptyArtifact}</p> :
         a.kind === "audio" ? <Audio a={a} onVoice={onVoice} /> :
-          a.lines.length ? a.lines.map((l, i) => <p key={i} className="mb-2 font-serif leading-relaxed" style={{ fontSize: "var(--read)" }}>{l.t}</p>) :
+          a.lines.length ? a.lines.map((l, i) => <div key={i} className="mb-3 font-serif leading-relaxed" style={{ fontSize: "var(--read)" }}><MarkdownContent text={l.t} /></div>) :
             <p role="status" className="text-sm text-muted">{s.emptyArtifact}</p>}
     </div>
   );

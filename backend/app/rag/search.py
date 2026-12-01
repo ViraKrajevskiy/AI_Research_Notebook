@@ -6,22 +6,25 @@ from app.llm import zehn
 from app.models.rag import Chunk, Source
 
 MIN_SCORE = 0.3  # подобрать на своих данных
-OVERVIEW_LIMIT = 10
+OVERVIEW_LIMIT = 12
 
 _OVERVIEW_PATTERNS = tuple(re.compile(pattern, re.I) for pattern in (
     r"\b(?:расскаж\w*|объясн\w*|опиш\w*|суммир\w*)\b.{0,120}\b(?:видео|ролик|запис\w*|аудио)\b",
     r"\b(?:что\s+(?:это|за)\s+(?:видео|ролик|запис\w*)|(?:видео|ролик|запис\w*|аудио)\b.{0,100}\b(?:о\s+ч[её]м|про\s+что|говор\w*|рассказ\w*|содерж\w*|какая\s+тема|какой\s+сюжет))",
     r"\b(?:what\s+is\s+(?:this\s+)?(?:video|clip|recording)|(?:video|clip|recording)\b.{0,100}\b(?:about|saying|showing|topic|content))\b",
     r"\b(?:nima\s+(?:bu|haqida)\s+(?:video|rolik)|(?:video|rolik|yozuv|audio)\w*\b.{0,100}\b(?:nima|qanday|gapir\w*|aytil\w*|mavzu))",
-    r"\b(?:расскаж\w*|рассказ\w*|объясн\w*|опиш\w*|суммир\w*)\b.{0,120}\b(?:файл\w*|документ\w*|источник\w*|материал\w*|информаци\w*)\b",
+    r"\b(?:скажи|расскаж\w*|рассказ\w*|объясн\w*|опиш\w*|суммир\w*)\b.{0,120}\b(?:файл\w*|документ\w*|источник\w*|материал\w*|информаци\w*)\b",
     r"\bчто\s+(?:там\s+)?(?:написано|сказано|содержится|есть)\b",
     r"\bчто\s+(?:там\s+)?(?:в|из|про)\s+(?:этом\s+)?(?:файл\w*|документ\w*|источник\w*)\b",
     r"\b(?:информаци\w*|данн\w*|содержани\w*)\b.{0,80}\b(?:файл\w*|документ\w*|источник\w*)\b",
+    r"\b(?:расскаж\w*|объясн\w*|опиш\w*|суммир\w*)\b.{0,100}\b(?:проект\w*|приложени\w*|функци\w*|требовани\w*|технологи\w*)\b",
     r"\b(?:о\s+ч[её]м|общий\s+обзор|краткое\s+резюме|summary|summari[sz]e|tell\s+me\s+about|what\s+is\s+in)\b",
     r"\b(?:nima|nimalar)\s+haqida\b",
     r"\b(?:nima|nimalar)\s+(?:deb\s+)?(?:gapir\w*|aytil\w*|yozil\w*)\b",
     r"\b(?:zapis|yozuv|audio)\w*\b.{0,80}\b(?:nima|haqida|gapir\w*)\b",
     r"\b(?:nima|nimalar)\s+(?:ekan|bo['’`]?lyapti|bo['’`]?ladi)\b",
+    r"\b(?:fayl|fail|manba|hujjat|yozuv)\w*\b.{0,120}\b(?:nima|haqida|aytil\w*|gapiril\w*|tushuntir\w*|mazmun|mavzu|qisqacha|desa)\b",
+    r"\b(?:skaz\w*|rass?kaz\w*|obyas\w*|tushuntirib|aytib)\b.{0,140}\b(?:fayl|fail|manba|hujjat|yozuv)\w*\b",
     r"\b(?:nima|qanday)\s+(?:proyekt|loyiha)\b",
     r"\b(?:tushuntirib\s+ber\w*|aytib\s+ber\w*|gapirib\s+ber\w*)\b.{0,120}\b(?:manba\w*|fayl\w*|hujjat\w*|proyekt\w*|loyiha\w*|nima|nimalar)\b",
     r"\b(?:manba\w*|fayl\w*|hujjat\w*|yozuv\w*|zapis\w*)\b.{0,100}\b(?:nima|nimalar|haqida|aytilgan|gapiril\w*)\b",
@@ -56,7 +59,7 @@ SYSTEM = (
 )
 
 _UZBEK_LATIN = re.compile(
-    r"\b(?:menga|tushuntir\w*|bera|olasizmi|olasanmi|nima|qanday|haqida|uchun|iltimos|aytib|bering|bo['’`]?lyapti|bo['’`]?ladi|yozuv|yozilyapti|bu|yoqda)\b",
+    r"\b(?:menga|tushuntir\w*|bera|olasizmi|olasanmi|nima|qanday|haqida|uchun|iltimos|aytib|bering|bo['’`]?lyapti|bo['’`]?ladi|yozuv|yozilyapti|bu|yoqda|o['’`]?zbek\w*|fayl\w*|qidir\w*|desa|aytil\w*|gapiril\w*|manba\w*)\b",
     re.I,
 )
 _UZBEK_CYRILLIC = re.compile(
@@ -66,8 +69,8 @@ _UZBEK_CYRILLIC = re.compile(
 _ENGLISH = re.compile(r"\b(?:the|what|why|how|can|could|would|please|explain|tell|show|is|are|do|does|this|that|file|source)\b", re.I)
 
 
-def answer_language(question):
-    """Infer the reply language from the question, including Uzbek scripts."""
+def answer_language(question, preferred_language=None):
+    """Infer the reply language, using the selected UI language for code-switched speech."""
     if _UZBEK_LATIN.search(question):
         return "Uzbek (Latin script)"
     if _UZBEK_CYRILLIC.search(question):
@@ -76,11 +79,13 @@ def answer_language(question):
         return "Russian"
     if _ENGLISH.search(question):
         return "English"
-    return "the same language as the user's question"
+    return {"uz": "Uzbek (Latin script)", "en": "English", "ru": "Russian"}.get(
+        preferred_language, "the same language as the user's question"
+    )
 
 
-def no_results_message(question):
-    language = answer_language(question)
+def no_results_message(question, preferred_language=None):
+    language = answer_language(question, preferred_language)
     if language == "Uzbek (Latin script)":
         return "Faol va qayta ishlangan manbalardan mos matn topilmadi. Manba yoqilganini, qayta ishlash tugaganini va unda matn borligini tekshiring."
     if language == "Uzbek (Cyrillic script)":
@@ -90,9 +95,9 @@ def no_results_message(question):
     return "Не нашёл подходящих фрагментов в активных обработанных источниках. Проверь, что источник включён, обработка завершена и в нём есть текст."
 
 
-def build_prompt(hits, question, history=None):
+def build_prompt(hits, question, history=None, preferred_language=None):
     context = "\n\n".join(f"[{n}] ({source.filename}) {chunk.text}" for n, (chunk, source) in enumerate(hits, 1))
-    language = answer_language(question)
+    language = answer_language(question, preferred_language)
     return [
         {"role": "system", "content": f"{SYSTEM} Отвечай на языке вопроса пользователя. Для этого вопроса используй: {language}. Сохраняй кириллицу или латиницу так, как она написана в вопросе."},
         *([] if _is_overview_question(question) else (history or [])),
@@ -105,7 +110,7 @@ def citation_payload(text, hits):
     return [
         {
             "n": n, "source_id": hits[n - 1][1].id, "filename": hits[n - 1][1].filename,
-            "chunk_id": hits[n - 1][0].id,
+            "chunk_id": hits[n - 1][0].id, "chunk_idx": hits[n - 1][0].idx,
             "page": hits[n - 1][0].page, "start_s": hits[n - 1][0].start_s,
             "end_s": hits[n - 1][0].end_s, "excerpt": hits[n - 1][0].text,
         }
@@ -142,19 +147,60 @@ def _unique_rows(rows):
     return unique
 
 
-def _overview_hits(db, filters):
-    rows = db.execute(
-        select(Chunk, Source)
-        .join(Source, Source.id == Chunk.source_id)
+def _overview_hits(db, filters, question=None):
+    source_counts = db.execute(
+        select(Source.id, Source.filename, func.count(Chunk.id))
+        .join(Chunk, Chunk.source_id == Source.id)
         .where(*filters)
-        .order_by(Source.id, Chunk.idx)
-        .limit(240)
+        .group_by(Source.id, Source.filename, Source.created_at)
+        .order_by(Source.created_at.desc(), Source.id.desc())
     ).all()
-    unique = _unique_rows(rows)
-    if len(unique) <= OVERVIEW_LIMIT:
-        return unique
-    indexes = sorted({round(i * (len(unique) - 1) / (OVERVIEW_LIMIT - 1)) for i in range(OVERVIEW_LIMIT)})
-    return [unique[index] for index in indexes]
+    if not source_counts:
+        return []
+
+    # If a question names an uploaded file, keep the overview scoped to that file.
+    if question:
+        query_terms = set(_normalize_query(question).split())
+        named_sources = []
+        for source_row in source_counts:
+            stem = source_row.filename.rsplit(".", 1)[0]
+            name_terms = {term for term in _normalize_query(stem).split() if len(term) > 2}
+            overlap = name_terms & query_terms
+            if name_terms and (name_terms <= query_terms or len(overlap) >= max(1, (len(name_terms) + 1) // 2)):
+                named_sources.append(source_row)
+        if named_sources:
+            source_counts = named_sources
+
+    # Give each active file a share of the overview budget, then distribute
+    # unused slots from short files to larger ones.
+    source_counts = source_counts[:OVERVIEW_LIMIT]
+    base, extra = divmod(OVERVIEW_LIMIT, len(source_counts))
+    allocations = [min(count, base + (1 if index < extra else 0)) for index, (_, _, count) in enumerate(source_counts)]
+    remaining = OVERVIEW_LIMIT - sum(allocations)
+    while remaining:
+        progressed = False
+        for index, (_, _, count) in enumerate(source_counts):
+            if allocations[index] < count:
+                allocations[index] += 1
+                remaining -= 1
+                progressed = True
+                if not remaining:
+                    break
+        if not progressed:
+            break
+
+    rows = []
+    for (source_id, _, count), sample_count in zip(source_counts, allocations):
+        if not sample_count:
+            continue
+        indexes = sorted({round(i * (count - 1) / (sample_count - 1)) for i in range(sample_count)}) if sample_count > 1 else [count // 2]
+        rows.extend(db.execute(
+            select(Chunk, Source)
+            .join(Source, Source.id == Chunk.source_id)
+            .where(*filters, Source.id == source_id, Chunk.idx.in_(indexes))
+            .order_by(Chunk.idx)
+        ).all())
+    return _unique_rows(rows)
 
 
 def search(db, notebook_id, user_id, question, top=5, history=None):
@@ -167,7 +213,7 @@ def search(db, notebook_id, user_id, question, top=5, history=None):
         Source.status == "ready",
     )
     if _is_overview_question(question) or _is_overview_followup(question, history):
-        return _overview_hits(db, filters)
+        return _overview_hits(db, filters, question)
 
     query_text = _normalize_query(question)
     if not query_text:
@@ -198,7 +244,7 @@ def search(db, notebook_id, user_id, question, top=5, history=None):
     return matches
 
 
-def answer(db, notebook_id, user_id, question, history=None, provider=None):
+def answer(db, notebook_id, user_id, question, history=None, provider=None, preferred_language=None):
     from app.rag.graph import run_qa
 
-    return run_qa(db, notebook_id, user_id, question, history, provider)
+    return run_qa(db, notebook_id, user_id, question, history, provider, preferred_language)

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.routes.notebooks import owned_notebook
 from app.core.deps import get_current_user
 from app.db.database import get_db
-from app.models.rag import Citation, Message, Source
+from app.models.rag import Chunk, Citation, Message, Source
 from app.llm import zehn
 from app.rag.search import answer, build_prompt, citation_payload, no_results_message, search
 from app.validators import required_text
@@ -24,6 +24,11 @@ def _request_provider(request: Request) -> str:
         return zehn.validate_provider(request.headers.get("x-ai-provider"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _request_language(request: Request) -> str | None:
+    language = request.headers.get("x-user-language", "").lower()
+    return language if language in {"ru", "en", "uz"} else None
 
 
 class AskRequest(BaseModel):
@@ -79,7 +84,9 @@ def list_messages(notebook_id: int, db: Session = Depends(get_db), user=Depends(
         cite_rows = []
         for c in citations:
             source = db.get(Source, c.source_id) if c.source_id is not None else None
+            chunk = db.get(Chunk, c.chunk_id) if c.chunk_id is not None else None
             cite_rows.append({"n": c.marker, "source_id": c.source_id, "chunk_id": c.chunk_id,
+                              "chunk_idx": chunk.idx if chunk else None,
                               "filename": source.filename if source else None, "quote": c.quote,
                               "page": c.page, "start_s": c.start_s, "end_s": c.end_s})
         result.append({
@@ -101,7 +108,8 @@ def ask_notebook(
 ):
     owned_notebook(db, notebook_id, user.id)
     history = _recent_history(db, notebook_id)
-    answer_data = answer(db, notebook_id, user.id, payload.question.strip(), history=history, provider=_request_provider(request))
+    answer_data = answer(db, notebook_id, user.id, payload.question.strip(), history=history,
+                         provider=_request_provider(request), preferred_language=_request_language(request))
     message_ids = _store_turn(db, notebook_id, payload.question.strip(), answer_data["answer"], answer_data["citations"], payload.via_voice, answer_data.get("usage"))
     return {
         **message_ids,
@@ -117,6 +125,7 @@ def stream_ask(
     history = _recent_history(db, notebook_id)
     question = payload.question.strip()
     provider = _request_provider(request)
+    preferred_language = _request_language(request)
     hits = search(db, notebook_id, user.id, question, history=history)
 
     def events():
@@ -126,12 +135,12 @@ def stream_ask(
             if hits:
                 def capture_usage(value):
                     usage.update(value)
-                for token in zehn.chat_stream(build_prompt(hits, question, history), provider=provider, usage_callback=capture_usage):
+                for token in zehn.chat_stream(build_prompt(hits, question, history, preferred_language), provider=provider, usage_callback=capture_usage):
                     text += token
                     yield "event: token\ndata: " + json.dumps({"text": token}, ensure_ascii=False) + "\n\n"
                 citations = citation_payload(text, hits)
             else:
-                text = no_results_message(question)
+                text = no_results_message(question, preferred_language)
                 citations = []
                 yield "event: token\ndata: " + json.dumps({"text": text}, ensure_ascii=False) + "\n\n"
             ids = _store_turn(db, notebook_id, question, text, citations, payload.via_voice, usage)

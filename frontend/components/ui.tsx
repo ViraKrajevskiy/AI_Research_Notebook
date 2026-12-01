@@ -23,6 +23,10 @@ const P: Record<string, React.ReactNode> = {
   pause: <><rect x="6.5" y="5" width="3.8" height="14" rx="1" fill="currentColor" stroke="none" /><rect x="13.7" y="5" width="3.8" height="14" rx="1" fill="currentColor" stroke="none" /></>,
   back: <path d="M15 5.5 8.5 12 15 18.5" />,
   note: <><path d="M6 3.5h9l4 4V20.5H6Z" /><path d="M14.5 3.5v4.5H19M9 13h7M9 17h5" /></>,
+  copy: <><rect x="8" y="8" width="12" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7" />,
+  star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" />,
+  starFilled: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z" fill="currentColor" />,
 };
 
 export type IconName = keyof typeof P;

@@ -6,26 +6,27 @@ import LangToggle from "./LangToggle";
 import ModelPicker from "./ModelPicker";
 import Voice from "./Voice";
 import { Icon } from "./ui";
+import MarkdownContent from "./MarkdownContent";
 
 const THEME_KEY = { system: "themeAuto", light: "themeLight", dark: "themeDark" } as const;
 const THEME_ICON = { system: "auto", light: "sun", dark: "moon" } as const;
 
-function FormattedText({ text }: { text: string }) {
-  const lines = text.split("\n");
-  return <>{lines.map((line, index) => {
-    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
-    const bullet = line.match(/^\s*[-*]\s*(.+)$/);
-    const body = heading?.[2] ?? bullet?.[1] ?? line;
-    const inline = body.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60)/g).map((part, partIndex) => {
-      if (part.startsWith("**") && part.endsWith("**")) return <strong key={partIndex}>{part.slice(2, -2)}</strong>;
-      if (part.startsWith("*") && part.endsWith("*")) return <em key={partIndex}>{part.slice(1, -1)}</em>;
-      if (part.startsWith("\x60") && part.endsWith("\x60")) return <code key={partIndex} className="rounded bg-soft px-1 font-sans text-[0.9em]">{part.slice(1, -1)}</code>;
-      return part;
-    });
-    return <span key={index} className={heading ? "block pb-1 pt-2 font-sans font-semibold" : bullet ? "block pl-3" : ""}>
-      {bullet && <span aria-hidden="true">• </span>}{inline}{index < lines.length - 1 && <br />}
-    </span>;
-  })}</>;
+function speechChunks(message: Msg): string[] {
+  let text = message.parts.filter((part): part is string => typeof part === "string").join("")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/[\*_~`]/g, "")
+    .replace(/\s+/g, " ").trim();
+  const chunks: string[] = [];
+  while (text.length > 3500) {
+    let cut = Math.max(text.lastIndexOf(". ", 3500), text.lastIndexOf("? ", 3500), text.lastIndexOf("! ", 3500), text.lastIndexOf(" ", 3500));
+    if (cut < 1800) cut = 3500;
+    chunks.push(text.slice(0, cut).trim());
+    text = text.slice(cut).trim();
+  }
+  if (text) chunks.push(text);
+  return chunks;
 }
 
 function citedSources(message: Msg): Cite[] {
@@ -35,13 +36,13 @@ function citedSources(message: Msg): Cite[] {
 }
 
 type Props = {
-  title: string; notebookId: number; msgs: Msg[]; scope: number; onAsk: (q: string) => Promise<unknown> | void; onCite: (c: Cite) => void; onSave: (m: Msg) => void;
+  title: string; notebookId: number; msgs: Msg[]; scope: number; onAsk: (q: string) => Promise<unknown> | void; onCite: (c: Cite) => void; onSave: (m: Msg) => void; onSpeak: (text: string) => Promise<Blob>;
   onVoiceResult: () => void; voice: boolean; setVoice: (v: boolean) => void;
   left: boolean; right: boolean; onLeft: () => void; onRight: () => void; mode: Prefs["mode"]; onTheme: () => void;
 };
 
 
-export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, onSave, onVoiceResult, voice, setVoice, left, right, onLeft, onRight, mode, onTheme }: Props) {
+export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, onSave, onSpeak, onVoiceResult, voice, setVoice, left, right, onLeft, onRight, mode, onTheme }: Props) {
   const { t, f } = useI18n();
   const c = t.chat;
   const SUGG = c.suggestions;
@@ -51,6 +52,66 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
   const [atLatest, setAtLatest] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const speechAudio = useRef<HTMLAudioElement | null>(null);
+  const speechUrl = useRef<string | null>(null);
+  const speechRun = useRef(0);
+  const [speechLoading, setSpeechLoading] = useState<number | null>(null);
+  const [speechPlaying, setSpeechPlaying] = useState<number | null>(null);
+  const [speechFailedAt, setSpeechFailedAt] = useState<number | null>(null);
+  const clearSpeechAudio = () => {
+    if (speechAudio.current) {
+      speechAudio.current.onended = null;
+      speechAudio.current.onerror = null;
+      speechAudio.current.pause();
+      speechAudio.current = null;
+    }
+    if (speechUrl.current) { URL.revokeObjectURL(speechUrl.current); speechUrl.current = null; }
+  };
+  const stopSpeech = () => {
+    speechRun.current += 1;
+    clearSpeechAudio();
+    setSpeechLoading(null); setSpeechPlaying(null); setSpeechFailedAt(null);
+  };
+  const playSpeechChunk = async (run: number, messageIndex: number, chunks: string[], chunkIndex: number) => {
+    if (run !== speechRun.current) return;
+    if (chunkIndex >= chunks.length) {
+      clearSpeechAudio(); setSpeechLoading(null); setSpeechPlaying(null); return;
+    }
+    setSpeechLoading(messageIndex);
+    try {
+      const blob = await onSpeak(chunks[chunkIndex]);
+      if (run !== speechRun.current) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      speechUrl.current = url; speechAudio.current = audio;
+      audio.onended = () => {
+        if (speechAudio.current === audio) speechAudio.current = null;
+        if (speechUrl.current === url) { URL.revokeObjectURL(url); speechUrl.current = null; }
+        void playSpeechChunk(run, messageIndex, chunks, chunkIndex + 1);
+      };
+      audio.onerror = () => {
+        if (run !== speechRun.current) return;
+        clearSpeechAudio(); setSpeechLoading(null); setSpeechPlaying(null); setSpeechFailedAt(messageIndex);
+      };
+      setSpeechLoading(null); setSpeechPlaying(messageIndex);
+      await audio.play();
+    } catch {
+      if (run !== speechRun.current) return;
+      clearSpeechAudio(); setSpeechLoading(null); setSpeechPlaying(null); setSpeechFailedAt(messageIndex);
+    }
+  };
+  const toggleSpeech = (messageIndex: number, message: Msg) => {
+    if (speechLoading === messageIndex || speechPlaying === messageIndex) { stopSpeech(); return; }
+    stopSpeech();
+    setSpeechFailedAt(null);
+    const chunks = speechChunks(message);
+    if (chunks.length) void playSpeechChunk(speechRun.current, messageIndex, chunks, 0);
+  };
+  useEffect(() => () => {
+    speechRun.current += 1;
+    speechAudio.current?.pause();
+    if (speechUrl.current) URL.revokeObjectURL(speechUrl.current);
+  }, []);
   useEffect(() => {
     const el = scroller.current;
     if (!el || !stickToBottom.current) return;
@@ -96,13 +157,13 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
             </div>
           ) : (
             <article key={i} style={{ fontSize: "var(--read)" }} className="min-w-0 rounded-2xl border border-line bg-panel px-4 py-4 font-serif leading-relaxed shadow-[var(--elev)] sm:px-5">
-              <p className="whitespace-pre-line">
-                {m.note && c.notes[m.note]}
-                {m.parts.map((p, j) => typeof p === "string" ? <FormattedText key={j} text={p} /> : (
+              <div className="markdown-content">
+                {m.note && <span className="mb-2 block font-sans text-xs text-muted">{c.notes[m.note]}</span>}
+                {m.parts.map((p, j) => typeof p === "string" ? <MarkdownContent key={j} text={p} inline /> : (
                   <button key={j} title={[p.tip, p.quote].filter(Boolean).join("\n")} onClick={() => onCite(p)}
                     className="mx-0.5 inline-grid h-[20px] min-w-[20px] -translate-y-px place-items-center rounded-md bg-mark px-1.5 align-middle font-sans text-[11px] font-semibold leading-none text-mark-ink transition hover:brightness-95 active:scale-95">{p.n}</button>
                 ))}
-              </p>
+              </div>
               {citedSources(m).length > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 font-sans text-xs">
                   <span className="text-muted">{c.usedSources}</span>
@@ -124,6 +185,10 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
                   </span>
                 ))}
                 {m.tokensUsed !== undefined && <span className="rounded-full bg-soft px-2.5 py-0.5 text-muted">{f(c.tokens, { n: m.tokensUsed, mark: m.tokensEstimated ? "≈" : "" })}</span>}
+                {speechChunks(m).length > 0 && <button type="button" onClick={() => toggleSpeech(i, m)} className="btn btn-ghost btn-sm" aria-label={speechLoading === i ? c.speechLoading : speechPlaying === i ? c.stopSpeech : c.speak} title={speechLoading === i ? c.speechLoading : speechPlaying === i ? c.stopSpeech : c.speak}>
+                  <Icon n={speechPlaying === i ? "pause" : "play"} size={14} />{speechLoading === i ? c.speechLoading : speechPlaying === i ? c.stopSpeech : c.speak}
+                </button>}
+                {speechFailedAt === i && <span role="alert" className="text-xs text-warn">{c.speechFailed}</span>}
                 <button onClick={() => onSave(m)} className="btn btn-ghost btn-sm ml-auto"><Icon n="note" size={14} />{c.toNotes}</button>
               </div>
             </article>
