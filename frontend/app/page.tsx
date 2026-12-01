@@ -15,7 +15,7 @@ import { applyPrefs } from "@/lib/theme";
 import type { ArtKind, Cite, Loc, NbData, Msg, Notebook, Prefs, Source, Tab, User } from "@/lib/types";
 import { localMedia } from "@/lib/media";
 import { usePersisted } from "@/lib/usePersisted";
-import { cancelSource, createArtifact, createNote, createNotebook, deleteNote, deleteSource, getArtifactAudio, getArtifacts, getMessages, getNotes, getNotebooks, getSettings, getSourceContent, getSourceFile, getSources, logout as apiLogout, retrySource, restoreSession, setSourceActive, streamAsk, updateNote, updateProfileName, updateSettings, uploadSource, type AccountSettings, type ArtifactRecord, type NoteRecord, type SourceRecord, type StoredMessage } from "@/lib/api";
+import { cancelSource, createArtifact, createNote, createNotebook, deleteArtifact, deleteNote, deleteSource, getArtifactAudio, getArtifacts, getMessages, getNotes, getNotebooks, getSettings, getSourceContent, getSourceFile, getSources, logout as apiLogout, retrySource, restoreSession, setSourceActive, streamAsk, updateNote, updateProfileName, updateSettings, uploadSource, type AccountSettings, type ArtifactRecord, type NoteRecord, type SourceRecord, type StoredMessage } from "@/lib/api";
 
 type View = "src" | "chat" | "view";
 const NAV: [View, IconName][] = [["src", "book"], ["chat", "chat"], ["view", "layers"]];
@@ -232,6 +232,16 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
       patch((r) => ({ ...r, arts: artifacts.map(toArtifact) }));
     } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось создать материал"); }
   };
+  const removeArtifact = async (id: string): Promise<boolean> => {
+    try {
+      await deleteArtifact(nb, id);
+      patch((r) => ({ ...r, arts: r.arts.filter((artifact) => artifact.id !== id) }));
+      return true;
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Не удалось удалить материал");
+      return false;
+    }
+  };
   const loadArtifactAudio = async (id: string) => {
     try {
       const blob = await getArtifactAudio(nb, id);
@@ -314,7 +324,7 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
             {tab === "notes" && <Notes notes={notes} onCite={openCite} onAdd={(t) => addNote(t)}
               onEdit={async (id, text) => { try { const updated = await updateNote(nb, id, text); patch((r) => ({ ...r, notes: r.notes.map((n) => n.id === id ? toNote(updated) : n) })); return true; } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить заметку"); return false; } }}
               onDelete={(id) => { void deleteNote(nb, id).then(() => patch((r) => ({ ...r, notes: r.notes.filter((n) => n.id !== id) }))).catch((error) => window.alert(error.message)); }} />}
-            {tab === "studio" && <Studio arts={arts} scope={scope} onMake={make} onVoice={() => { setVoice(true); setView("chat"); }} onLoadAudio={(id) => { void loadArtifactAudio(id); }} />}
+            {tab === "studio" && <Studio arts={arts} scope={scope} onMake={make} onVoice={() => { setVoice(true); setView("chat"); }} onLoadAudio={(id) => { void loadArtifactAudio(id); }} onDelete={removeArtifact} />}
           </RightPanel>
           </div>
         </aside>

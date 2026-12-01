@@ -5,7 +5,7 @@ import { KINDS } from "@/lib/config";
 import type { ArtKind, Artifact } from "@/lib/types";
 import { Icon } from "./ui";
 
-type Props = { arts: Artifact[]; scope: number; onMake: (k: ArtKind) => void; onVoice: () => void; onLoadAudio: (id: string) => void };
+type Props = { arts: Artifact[]; scope: number; onMake: (k: ArtKind) => void; onVoice: () => void; onLoadAudio: (id: string) => void; onDelete: (id: string) => Promise<boolean> };
 
 function Quiz({ a }: { a: Artifact }) {
   const s = useI18n().t.studio;
@@ -45,14 +45,27 @@ function Audio({ a, onVoice }: { a: Artifact; onVoice: () => void }) {
   );
 }
 
-export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio }: Props) {
+export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio, onDelete }: Props) {
   const { t, f } = useI18n();
   const s = t.studio;
   const [open, setOpen] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const a = arts.find((x) => x.id === open);
+  const remove = async (artifact: Artifact) => {
+    if (!window.confirm(s.deleteConfirm)) return;
+    setDeleting(artifact.id);
+    try {
+      if (await onDelete(artifact.id)) setOpen(null);
+    } finally {
+      setDeleting(null);
+    }
+  };
   if (a && a.status === "ready") return (
     <div>
-      <button className="btn btn-ghost btn-sm mb-3 -ml-2" onClick={() => setOpen(null)}><Icon n="back" size={14} />{s.back}</button>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <button className="btn btn-ghost btn-sm -ml-2" onClick={() => setOpen(null)}><Icon n="back" size={14} />{s.back}</button>
+        <button className="btn btn-sm text-warn" disabled={deleting === a.id} onClick={() => void remove(a)}>{deleting === a.id ? s.deleting : s.delete}</button>
+      </div>
       <h3 className="mb-1 font-display text-[19px] font-semibold">{s.kinds[a.kind] ?? a.title}</h3>
       <p className="mb-3 text-xs text-muted">{s.demoLabel}</p>
       {a.tokensUsed !== undefined && <p className="mb-3 text-xs text-muted">{f(s.tokens, { n: a.tokensUsed, mark: a.tokensEstimated ? "≈" : "" })}</p>}
@@ -79,7 +92,10 @@ export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio }: Pr
             <li key={x.id} className="min-w-0 rounded-xl border border-line bg-bg p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 font-medium">{s.kinds[x.kind] ?? x.title}</span>
-                {x.status === "ready" ? <button className="btn btn-sm" onClick={() => { setOpen(x.id); if (x.kind === "audio" && !x.audioUrl) onLoadAudio(x.id); }}>{s.open}</button> : x.status === "failed" ? <span role="alert" className="text-xs text-warn">{x.error ?? "Не удалось создать материал"}</span> : <span className="text-xs text-muted">{f(s.generating, { p: x.progress })}</span>}
+                <div className="flex items-center gap-2">
+                  {x.status === "ready" ? <button className="btn btn-sm" onClick={() => { setOpen(x.id); if (x.kind === "audio" && !x.audioUrl) onLoadAudio(x.id); }}>{s.open}</button> : x.status === "failed" ? <span role="alert" className="text-xs text-warn">{x.error ?? "Не удалось создать материал"}</span> : <span className="text-xs text-muted">{f(s.generating, { p: x.progress })}</span>}
+                  <button className="btn btn-sm text-warn" aria-label={`${s.delete}: ${s.kinds[x.kind] ?? x.title}`} disabled={deleting === x.id} onClick={() => void remove(x)}>{deleting === x.id ? s.deleting : s.delete}</button>
+                </div>
               </div>
               {x.tokensUsed !== undefined && x.status === "ready" && <p className="mt-1 text-xs text-muted">{f(s.tokens, { n: x.tokensUsed, mark: x.tokensEstimated ? "≈" : "" })}</p>}
               {x.status === "generating" && <div className="mt-2 h-1.5 overflow-hidden rounded bg-line"><i className="block h-full bg-accent transition-all" style={{ width: `${x.progress}%` }} /></div>}

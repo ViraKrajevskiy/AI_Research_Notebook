@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n";
 import type { User } from "@/lib/types";
 import LangToggle from "./LangToggle";
+import ResetPassword from "./ResetPassword";
 import { authenticate, requestRegistrationCode } from "@/lib/api";
 import { isValidDisplayName, isValidEmail, isValidEmailCode, isValidPassword, normalizeEmail } from "@/lib/validation";
 
@@ -22,6 +23,7 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   const [err, setErr] = useState<keyof Dict["auth"] | "">("");
   const [serverError, setServerError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const t = useI18n().t.auth;
   const reg = mode === "register";
 
@@ -56,7 +58,7 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
           <LangToggle />
         </div>
 
-        <>
+        {resetOpen ? <ResetPassword onBack={() => setResetOpen(false)} /> : <>
           <h1 className="font-display text-[26px] font-semibold">{reg ? t.signUp : t.signIn}</h1>
           <p className="text-xs text-muted">{t.privacy}</p>
           <div className="flex gap-1 rounded-xl bg-bg p-1">
@@ -73,7 +75,8 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
             <div role="alert" className="min-h-[18px] text-[13px] text-warn">{serverError || (err && t[err])}</div>
             <button disabled={busy} className="btn btn-primary w-full py-2.5 disabled:opacity-60">{busy ? "…" : reg && codeSent ? "Подтвердить email" : reg ? t.signUp : t.signIn}</button>
           </form>
-        </>
+          {!reg && <button type="button" className="btn btn-ghost self-start px-0" onClick={() => setResetOpen(true)}>{t.forgot}</button>}
+        </>}
 
       </div>
     </div>

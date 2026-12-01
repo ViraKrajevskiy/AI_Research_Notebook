@@ -67,6 +67,21 @@ export async function requestRegistrationCode(email: string): Promise<void> {
   await raw<void>("/auth/register/code", { method: "POST", body: JSON.stringify({ email }) });
 }
 
+export async function requestPasswordResetCode(email: string): Promise<void> {
+  await raw<void>("/auth/password/reset/code", { method: "POST", body: JSON.stringify({ email }) });
+}
+
+export async function resetPassword(email: string, code: string, password: string): Promise<void> {
+  await raw<void>("/auth/password/reset", { method: "POST", body: JSON.stringify({ email, code, password }) });
+}
+
+export async function changePasswordWithCode(code: string, password: string): Promise<void> {
+  await apiRequest<void>("/auth/password/change/code", {
+    method: "POST",
+    body: JSON.stringify({ code, password }),
+  });
+}
+
 export async function authenticate(mode: "login" | "register", data: { email: string; password: string; name?: string; code?: string }): Promise<User> {
   const session = await raw<SessionPayload>(`/auth/${mode === "login" ? "login" : "register"}`, {
     method: "POST",
@@ -282,6 +297,10 @@ export async function getArtifacts(notebookId: number): Promise<ArtifactRecord[]
 
 export async function createArtifact(notebookId: number, kind: ArtifactRecord["kind"]) {
   return apiRequest<ArtifactRecord>(`/notebooks/${notebookId}/artifacts`, { method: "POST", body: JSON.stringify({ kind }) });
+}
+
+export async function deleteArtifact(notebookId: number, artifactId: string) {
+  return apiRequest<void>(`/notebooks/${notebookId}/artifacts/${artifactId}`, { method: "DELETE" });
 }
 
 export async function getArtifactAudio(notebookId: number, artifactId: string): Promise<Blob> {

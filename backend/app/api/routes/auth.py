@@ -68,6 +68,42 @@ class RegistrationCodeRequest(BaseModel):
         return normalize_email(value)
 
 
+class PasswordReset(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(pattern=r"^\d{6}$")
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return normalize_email(value)
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, value: str) -> str:
+        return six_digit_code(value)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return nonblank_password(value)
+
+
+class PasswordChangeCode(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, value: str) -> str:
+        return six_digit_code(value)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return nonblank_password(value)
+
+
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
 
@@ -81,12 +117,14 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _send_registration_code(email: str, code: str) -> None:
+def _send_registration_code(email: str, code: str, *, password_reset: bool = False) -> None:
+    subject = "Код сброса пароля AI Research Notebook" if password_reset else "Код подтверждения AI Research Notebook"
+    purpose = "сброса пароля" if password_reset else "подтверждения"
     provider = os.getenv("EMAIL_PROVIDER", "mock").strip().lower()
     if provider == "mock":
         app_env = os.getenv("APP_ENV", "production").strip().lower()
         if app_env in {"development", "dev", "local", "test"}:
-            log.warning("DEV ONLY email verification code | email=%s | code=%s", email, code)
+            log.warning("DEV ONLY %s code | email=%s | code=%s", purpose, email, code)
         else:
             log.warning("Mock email provider is active in %s; verification code suppressed", app_env or "production")
         return
@@ -111,8 +149,8 @@ def _send_registration_code(email: str, code: str) -> None:
         message = EmailMessage()
         message["From"] = sender
         message["To"] = email
-        message["Subject"] = "Код подтверждения AI Research Notebook"
-        message.set_content(f"Ваш код подтверждения: {code}. Он действует 10 минут.")
+        message["Subject"] = subject
+        message.set_content(f"Ваш код для {purpose}: {code}. Он действует 10 минут.")
         try:
             if port == 465:
                 smtp_client = smtplib.SMTP_SSL(host, port, timeout=10, context=ssl.create_default_context())
@@ -137,8 +175,8 @@ def _send_registration_code(email: str, code: str) -> None:
     body = json.dumps({
         "from": sender,
         "to": [email],
-        "subject": "Код подтверждения AI Research Notebook",
-        "text": f"Ваш код подтверждения: {code}. Он действует 10 минут.",
+        "subject": subject,
+        "text": f"Ваш код для {purpose}: {code}. Он действует 10 минут.",
     }).encode()
     request = urllib.request.Request(
         "https://api.resend.com/emails", data=body,
@@ -154,18 +192,18 @@ def _send_registration_code(email: str, code: str) -> None:
         raise HTTPException(status_code=502, detail="Не удалось отправить письмо с кодом") from exc
 
 
-def _store_registration_code(email: str, code: str) -> None:
+def _store_registration_code(email: str, code: str, namespace: str = "register") -> None:
     try:
         from redis import Redis
         redis = Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), socket_timeout=1)
-        requests_key = f"auth:register:requests:{email}"
+        requests_key = f"auth:{namespace}:requests:{email}"
         requests = redis.incr(requests_key)
         if requests == 1:
             redis.expire(requests_key, 900)
         if requests > 3:
             raise HTTPException(status_code=429, detail="Слишком много запросов кода. Попробуйте позже.")
-        redis.set(f"auth:register:code:{email}", _token_hash(f"{email}:{code}"), ex=600)
-        redis.delete(f"auth:register:attempts:{email}")
+        redis.set(f"auth:{namespace}:code:{email}", _token_hash(f"{email}:{code}"), ex=600)
+        redis.delete(f"auth:{namespace}:attempts:{email}")
     except HTTPException:
         raise
     except Exception as exc:
@@ -173,12 +211,12 @@ def _store_registration_code(email: str, code: str) -> None:
         raise HTTPException(status_code=503, detail="Сервис отправки кода временно недоступен") from exc
 
 
-def _consume_registration_code(email: str, code: str) -> bool:
+def _consume_registration_code(email: str, code: str, namespace: str = "register") -> bool:
     try:
         from redis import Redis
         redis = Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), socket_timeout=1)
-        code_key = f"auth:register:code:{email}"
-        attempts_key = f"auth:register:attempts:{email}"
+        code_key = f"auth:{namespace}:code:{email}"
+        attempts_key = f"auth:{namespace}:attempts:{email}"
         attempts = redis.incr(attempts_key)
         if attempts == 1:
             redis.expire(attempts_key, 600)
@@ -265,6 +303,63 @@ def request_registration_code(payload: RegistrationCodeRequest):
     _store_registration_code(email, code)
     _send_registration_code(email, code)
     return {"detail": "Если адрес доступен для регистрации, код отправлен. В локальном mock-режиме он отображается в логах backend."}
+
+
+@router.post("/password/reset/code", status_code=202)
+def request_password_reset_code(payload: RegistrationCodeRequest, db: Session = Depends(get_db)):
+    email = payload.email
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    # Одинаковый ответ для существующих и неизвестных адресов не раскрывает наличие аккаунта.
+    _store_registration_code(email, code, namespace="password_reset")
+    if db.scalar(select(User.id).where(User.email == email)):
+        _send_registration_code(email, code, password_reset=True)
+    return {"detail": "Если аккаунт с таким адресом существует, код сброса отправлен. В локальном mock-режиме проверьте логи backend."}
+
+
+@router.post("/password/reset")
+def reset_password(payload: PasswordReset, request: Request, db: Session = Depends(get_db)):
+    if not _consume_registration_code(payload.email, payload.code, namespace="password_reset"):
+        raise HTTPException(status_code=400, detail="Код неверный, истёк или превышено число попыток")
+    user = db.scalar(select(User).where(User.email == payload.email))
+    if user is None:
+        raise HTTPException(status_code=400, detail="Код неверный, истёк или превышено число попыток")
+    user.password_hash = password_hash.hash(payload.password)
+    now = datetime.now(timezone.utc)
+    active_sessions = db.scalars(select(RefreshToken).where(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None),
+    )).all()
+    for session in active_sessions:
+        session.revoked_at = now
+    _audit(db, request, "password_reset", user.id)
+    db.commit()
+    return {"detail": "Пароль изменён. Войдите с новым паролем."}
+
+
+@router.post("/password/change/code")
+def change_password_with_code(
+    payload: PasswordChangeCode,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.email or not user.password_hash or not _consume_registration_code(
+        user.email, payload.code, namespace="password_reset"
+    ):
+        raise HTTPException(status_code=400, detail="Код неверный, истёк или превышено число попыток")
+    user.password_hash = password_hash.hash(payload.password)
+    now = datetime.now(timezone.utc)
+    sessions = db.scalars(select(RefreshToken).where(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None),
+    )).all()
+    for session in sessions:
+        session.revoked_at = now
+    _audit(db, request, "password_change", user.id)
+    _set_refresh(response, db, user)
+    db.commit()
+    return {"detail": "Пароль изменён"}
 
 
 @router.post("/register", status_code=201)
