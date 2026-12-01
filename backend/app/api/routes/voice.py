@@ -14,7 +14,7 @@ from app.db.database import Session as SessionLocal
 from app.llm import zehn
 from app.models.rag import Notebook
 from app.rag.search import answer
-from app.api.routes.chat import _store_turn
+from app.api.routes.chat import _recent_history, _store_turn
 
 api_router = APIRouter(tags=["voice"])
 ws_router = APIRouter(prefix="/ws")
@@ -72,7 +72,8 @@ def _transcribe_audio(audio: bytes, suffix: str) -> str:
 def _answer_voice_turn(notebook_id: int, user_id: uuid.UUID, question: str, provider: str):
     with SessionLocal() as db:
         owned_notebook(db, notebook_id, user_id)
-        result = answer(db, notebook_id, user_id, question, provider=provider)
+        history = _recent_history(db, notebook_id)
+        result = answer(db, notebook_id, user_id, question, history=history, provider=provider)
         ids = _store_turn(db, notebook_id, question, result["answer"], result["citations"], True, result.get("usage"))
     return {"question": question, **ids, **result}
 
