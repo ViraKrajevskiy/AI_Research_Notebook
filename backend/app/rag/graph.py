@@ -3,7 +3,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.llm import zehn
-from app.rag.search import build_prompt, citation_payload, search
+from app.rag.search import build_prompt, citation_payload, no_results_message, search
 
 
 class QAState(TypedDict, total=False):
@@ -20,13 +20,13 @@ class QAState(TypedDict, total=False):
 
 
 def _retrieve(state: QAState) -> dict:
-    return {"hits": search(state["db"], state["notebook_id"], state["user_id"], state["question"])}
+    return {"hits": search(state["db"], state["notebook_id"], state["user_id"], state["question"], history=state.get("history"))}
 
 
 def _generate(state: QAState) -> dict:
     hits = state.get("hits", [])
     if not hits:
-        return {"answer": "Не нашёл подходящих фрагментов в активных обработанных источниках. Проверь, что источник включён, обработка завершена и в нём есть текст.", "citations": [], "usage": {"tokens_used": 0, "tokens_estimated": True}}
+        return {"answer": no_results_message(state["question"]), "citations": [], "usage": {"tokens_used": 0, "tokens_estimated": True}}
     answer, usage = zehn.chat_with_usage(build_prompt(hits, state["question"], state.get("history")), provider=state.get("provider"))
     return {"answer": answer, "citations": citation_payload(answer, hits), "usage": usage}
 

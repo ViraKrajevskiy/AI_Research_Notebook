@@ -1,6 +1,7 @@
 import type { SVGProps } from "react";
 
 const P: Record<string, React.ReactNode> = {
+  chevron: <path d="m6 9 6 6 6-6" />,
   panelL: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9.5 4v16" /></>,
   panelR: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M14.5 4v16" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,

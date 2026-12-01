@@ -1,14 +1,15 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.routes.notebooks import owned_notebook
 from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.models.rag import Message, Note, Source
+from app.validators import required_text
 
 router = APIRouter(prefix="/notebooks/{notebook_id}/notes", tags=["notes"])
 
@@ -16,15 +17,25 @@ router = APIRouter(prefix="/notebooks/{notebook_id}/notes", tags=["notes"])
 class NoteInput(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
     origin: str = Field(default="manual", pattern="^(manual|answer|highlight)$")
-    source_id: int | None = None
+    source_id: int | None = Field(default=None, gt=0)
     quote: str | None = Field(default=None, max_length=20000)
-    page: int | None = None
-    start_s: float | None = None
+    page: int | None = Field(default=None, ge=1)
+    start_s: float | None = Field(default=None, ge=0)
     message_id: UUID | None = None
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        return required_text(value)
 
 
 class NoteUpdate(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, value: str) -> str:
+        return required_text(value)
 
 
 def _visible_note(db: Session, notebook_id: int, note_id: UUID, user_id) -> Note:
@@ -56,7 +67,11 @@ def list_notes(notebook_id: int, db: Session = Depends(get_db), user=Depends(get
 def create_note(notebook_id: int, payload: NoteInput, db: Session = Depends(get_db), user=Depends(get_current_user)):
     owned_notebook(db, notebook_id, user.id)
     if payload.source_id is not None:
-        source = db.scalar(select(Source).where(Source.id == payload.source_id, Source.notebook_id == notebook_id, Source.owner_id == user.id))
+        source = db.scalar(select(Source).where(
+            Source.id == payload.source_id,
+            Source.notebook_id == notebook_id,
+            or_(Source.owner_id == user.id, Source.owner_id.is_(None)),
+        ))
         if source is None:
             raise HTTPException(status_code=404, detail="Источник не найден")
     if payload.message_id is not None:

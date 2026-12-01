@@ -26,6 +26,7 @@ dist/
 # Node / frontend
 node_modules/
 package-lock.json
+!frontend/package-lock.json
 .next/
 out/
 .turbo/

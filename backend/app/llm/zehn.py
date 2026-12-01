@@ -113,9 +113,9 @@ def _mock_chat(messages) -> str:
     return "Демонстрационный обзор по фрагментам источника: " + " ".join(excerpts)
 
 
-def _call(sem, fn):
+def _call(sem, fn, attempts=4):
     waits = [1, 2, 4]
-    for attempt in range(4):
+    for attempt in range(attempts):
         try:
             with sem:
                 return fn()
@@ -127,7 +127,7 @@ def _call(sem, fn):
             if e.status_code not in (503, 504):
                 raise
             wait = waits[min(attempt, 2)]
-        if attempt == 3:
+        if attempt == attempts - 1:
             raise RuntimeError("zehn api недоступен")
         time.sleep(wait)
 
@@ -229,7 +229,7 @@ def chat_stream(messages, max_tokens=2048, provider=None, usage_callback=None):
             usage_callback(_token_usage(messages, "".join(output), usage))
 
 
-def transcribe(path, language="auto"):
+def transcribe(path, language="auto", timeout=180):
     if AI_MODE == "mock" or not _provider_key("zehn"):
         raise RuntimeError("Распознавание аудио отключено в локальном mock-режиме")
     with open(path, "rb") as f:
@@ -241,7 +241,8 @@ def transcribe(path, language="auto"):
         language=language,
         response_format="verbose_json",
         timestamp_granularities=["segment"],
-    ))
+        timeout=timeout,
+    ), attempts=1)
     return [{"text": s.text.strip(), "start": s.start, "end": s.end} for s in r.segments]
 
 

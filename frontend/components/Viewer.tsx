@@ -10,7 +10,7 @@ const fmt = (s: number) => {
   return `${h ? h + ":" + String(m).padStart(2, "0") : m}:${String(c).padStart(2, "0")}`;
 };
 
-export default function Viewer({ source, loc, onClip }: { source?: Source; loc?: Loc; onClip?: (text: string, cite: Cite) => void }) {
+export default function Viewer({ source, loc, onClip, onSaveSource }: { source?: Source; loc?: Loc; onClip?: (text: string, cite: Cite) => void; onSaveSource?: (source: Source) => void }) {
   const v = useI18n().t.viewer;
   const [t, setT] = useState(0);
   const [sel, setSel] = useState<{ text: string; loc: Loc; id: number } | null>(null);
@@ -66,7 +66,10 @@ export default function Viewer({ source, loc, onClip }: { source?: Source; loc?:
       setSel({ text, id: source.id, loc: block.dataset.paragraph === undefined ? { t: Number(block.dataset.time) } : { p: Number(block.dataset.paragraph) } });
     }}>
       {sel?.id === source.id && onClip && <button className="btn btn-primary btn-sm mb-3" onClick={() => { onClip(sel.text, { n: 1, id: source.id, tip: source.title, quote: sel.text, loc: sel.loc }); setSel(null); window.getSelection()?.removeAllRanges(); }}>{v.clip}</button>}
-      <h2 className="mb-4 border-b border-line pb-3.5 font-display text-[19px] font-semibold leading-snug">{source.title}</h2>
+      <div className="mb-4 flex min-w-0 items-start gap-2 border-b border-line pb-3.5">
+        <h2 className="min-w-0 flex-1 break-words font-display text-[19px] font-semibold leading-snug">{source.title}</h2>
+        {onSaveSource && <button type="button" className="btn btn-sm shrink-0" onClick={() => onSaveSource(source)}><Icon n="note" size={14} />{v.saveSource}</button>}
+      </div>
       <details className="mb-3 rounded-xl border border-line bg-bg p-2.5">
         <summary className="cursor-pointer select-none text-[13px] font-medium">{v.structure}</summary>
         <ul className="mt-2 space-y-1 text-[13px]">
@@ -75,7 +78,7 @@ export default function Viewer({ source, loc, onClip }: { source?: Source; loc?:
             : source.paras?.map((p, i) => <li key={i}><button className="rounded text-left text-accent hover:underline" onClick={() => setAt({ p: i })}>{source.kind === "md" ? v.section : v.pageShort} {p.pg}: {p.t.slice(0, 48)}…</button></li>)}
         </ul>
       </details>
-      {source.lines ? (<>
+      {!source.lines?.length && !source.paras?.length ? <p className="rounded-xl border border-dashed border-line p-4 text-sm leading-relaxed text-muted">{v.emptyContent}</p> : source.lines ? (<>
         {mediaKey ? (url ? (/\.(mp4|webm)$/i.test(source.title) ? <video className="mb-3 w-full" controls src={url} ref={(node) => { media.current = node; }} onLoadedMetadata={() => seek(loc?.t ?? 0)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} /> : <audio className="mb-3 w-full" controls src={url} ref={(node) => { media.current = node; }} onLoadedMetadata={() => seek(loc?.t ?? 0)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />) : <p className="mb-3 text-sm text-muted">{v.unavailable}</p>) : <div className="mb-3 flex items-center gap-2.5 rounded-xl bg-bg p-2.5">
           <button className="icon-btn icon-btn-solid rounded-full" onClick={() => setPlaying(!playing)} aria-label={playing ? v.pause : v.play}><Icon n={playing ? "pause" : "play"} size={16} /></button>
           <div className="relative h-2.5 flex-1 cursor-pointer rounded bg-line" role="slider" aria-label={v.position} aria-valuenow={Math.floor(t)}

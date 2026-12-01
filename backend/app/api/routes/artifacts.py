@@ -11,6 +11,7 @@ from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.models.rag import Artifact
 from app.llm.zehn import validate_provider
+from app.services.artifact_service import normalize_artifact_content
 from app.services.storage import exists as storage_exists, read_bytes, remove as remove_storage
 from app.worker import process_artifact
 
@@ -22,7 +23,7 @@ class ArtifactInput(BaseModel):
 
 
 def _serialize(artifact: Artifact):
-    content = artifact.content or {}
+    content = normalize_artifact_content(artifact.content)
     return {"id": str(artifact.id), "kind": artifact.kind, "status": artifact.status,
             "progress": artifact.progress, "title": content.get("title", artifact.kind),
             "lines": content.get("lines", []), "quiz": content.get("quiz", []), "error": artifact.error,

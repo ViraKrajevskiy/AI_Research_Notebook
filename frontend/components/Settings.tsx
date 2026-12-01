@@ -36,13 +36,14 @@ export default function Settings({ open, onClose, user, prefs, onPrefs, onName, 
   const set = (p: Partial<Prefs>) => onPrefs({ ...prefs, ...p });
 
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="w-[min(460px,calc(100%-24px))] rounded-2xl border border-line bg-panel p-0 text-ink backdrop:bg-black/50">
-      <div className="flex items-center justify-between border-b border-line px-[22px] py-[18px]">
+    <dialog ref={ref} onClose={onClose} className="modal">
+      <div className="grid h-full place-items-center overflow-hidden p-3 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="document" className="flex max-h-full w-[min(480px,100%)] flex-col overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-[var(--elev)]">
+      <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
         <h2 className="font-display text-xl font-semibold">{s.title}</h2>
         <button className="icon-btn" onClick={onClose} aria-label={t.common.close} title={t.common.close}><Icon n="close" /></button>
       </div>
-      <div className="flex flex-col gap-5 px-[22px] pb-[22px] pt-[18px]">
+      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-4">
         <section><H>{s.profile}</H>
           <label className="field">{s.name}<input key={user.name} className="input" defaultValue={user.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== user.name) void onName(name); }} /></label>
           <p className="mt-1.5 text-xs text-muted">{user.email}</p></section>
@@ -63,6 +64,8 @@ export default function Settings({ open, onClose, user, prefs, onPrefs, onName, 
           <label className="flex items-center gap-2.5"><input type="checkbox" className="check" checked={prefs.brief} onChange={(e) => set({ brief: e.target.checked })} />{s.brief}</label>
           <p className="mt-1.5 text-xs text-muted">{s.briefNote}</p></section>
         <button className="btn btn-danger self-start" onClick={onLogout}>{s.logout}</button>
+      </div>
+      </div>
       </div>
     </dialog>
   );

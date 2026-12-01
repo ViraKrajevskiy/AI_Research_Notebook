@@ -22,11 +22,24 @@
 [data-theme=dark][data-accent=plum]{--accent:#E39AD6;--accent-ink:#2A0F26;--soft:#3A1D36}
 [data-theme=dark][data-accent=graphite]{--accent:#C9D1E0;--accent-ink:#0E1117;--soft:#232A36}
 
+:root{--elev:0 1px 2px rgb(21 26 36 / .05),0 16px 40px rgb(21 26 36 / .08);--scrim:rgb(12 16 24 / .46)}
+[data-theme=dark]{--elev:0 1px 2px rgb(0 0 0 / .35),0 18px 48px rgb(0 0 0 / .45);--scrim:rgb(0 0 0 / .62)}
+
 html,body{height:100%}
 body{@apply bg-bg font-sans text-sm text-ink antialiased}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ::selection{background:var(--mark);color:var(--mark-ink)}
+
+/* Нативные окна: на Windows UA-стили обрезают dialog выше экрана и красят контролы в светлую схему. */
+dialog.modal{
+  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;
+  background:transparent;color:var(--ink);color-scheme:inherit;overflow:hidden;
+}
+dialog.modal::backdrop{background:var(--scrim);backdrop-filter:blur(3px)}
+select,option{background-color:var(--panel);color:var(--ink)}
+.chat-composer input:focus-visible{outline:none;box-shadow:none}
+.select-trigger:focus-visible{outline:none}
 
 /* Тонкие скроллбары в цвет темы */
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}}
@@ -35,11 +48,18 @@ button{cursor:pointer}
 ::-webkit-scrollbar-thumb{background:var(--thumb);background-clip:content-box;border:3px solid transparent;border-radius:999px}
 ::-webkit-scrollbar-thumb:hover{background:var(--thumb-h);background-clip:content-box}
 ::-webkit-scrollbar-button{display:none}
+.chat-scroll{scrollbar-width:auto;scrollbar-color:var(--thumb-h) var(--panel)}
+.chat-scroll::-webkit-scrollbar{width:16px}
+.chat-scroll::-webkit-scrollbar-track{background:var(--panel);border-left:1px solid var(--line)}
+.chat-scroll::-webkit-scrollbar-thumb{background:var(--thumb-h);background-clip:content-box;border:3px solid var(--panel);border-radius:999px}
+.chat-scroll::-webkit-scrollbar-thumb:hover{background:var(--accent);background-clip:content-box}
+@keyframes progress-slide{from{transform:translateX(-110%)}to{transform:translateX(270%)}}
+.progress-indeterminate i{width:38%;animation:progress-slide 1.5s ease-in-out infinite}
 
 @layer components{
-  .btn{@apply inline-flex h-9 flex-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-accent hover:bg-soft active:translate-y-px disabled:pointer-events-none disabled:opacity-45}
+  .btn{@apply inline-flex h-9 flex-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3.5 text-[13px] font-medium text-ink shadow-sm transition-colors hover:border-accent hover:bg-soft active:translate-y-px disabled:pointer-events-none disabled:opacity-45}
   .btn-primary{@apply border-accent bg-accent text-accent-ink hover:border-accent hover:bg-accent hover:opacity-90}
-  .btn-ghost{@apply border-transparent bg-transparent text-muted hover:border-transparent hover:bg-soft hover:text-ink}
+  .btn-ghost{@apply border-transparent bg-transparent text-muted shadow-none hover:border-transparent hover:bg-soft hover:text-ink}
   .btn-sm{@apply h-7 gap-1.5 rounded-md px-2.5 text-xs}
   .btn-danger{@apply text-muted hover:bg-transparent hover:text-warn}
   .icon-btn{@apply inline-grid h-9 w-9 flex-none place-items-center rounded-lg border border-transparent bg-transparent text-muted transition-colors hover:bg-soft hover:text-ink active:translate-y-px aria-pressed:text-accent}
@@ -49,10 +69,15 @@ button{cursor:pointer}
   .seg>button{@apply flex-1 rounded-md border border-transparent px-2 py-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink}
   .seg>button[aria-pressed=true],.seg>button[aria-selected=true]{@apply border-line bg-panel text-ink}
   .field{@apply flex flex-col gap-1.5 text-[13px] text-muted}
-  .input{@apply rounded-lg border border-line bg-bg px-3 py-2.5 text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:[box-shadow:0_0_0_3px_var(--soft)]}
-  .select{@apply appearance-none rounded-lg border border-line bg-panel py-2 pl-3 pr-9 text-ink outline-none transition-colors hover:border-accent focus:border-accent;
+  .input{@apply w-full min-w-0 rounded-lg border border-line bg-bg px-3 py-2.5 text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:[box-shadow:0_0_0_3px_var(--soft)]}
+  .select{@apply min-w-0 max-w-full appearance-none truncate rounded-lg border border-line bg-panel py-2 pl-3 pr-9 text-ink outline-none transition-colors hover:border-accent focus:border-accent;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238A93A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right 10px center}
+  .select-trigger{@apply flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-ink shadow-sm outline-none transition-colors hover:border-accent focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-soft aria-expanded:border-accent aria-expanded:ring-2 aria-expanded:ring-soft}
+  .select-menu{@apply z-50 max-h-64 min-w-0 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 text-ink shadow-[var(--elev)] outline-none}
+  .select-option{@apply flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-[13px] transition-colors hover:bg-soft}
+  .select-option.is-active{@apply bg-soft text-ink}
+  .select-option.is-disabled{@apply cursor-not-allowed opacity-45}
   .check{@apply h-4 w-4 flex-none cursor-pointer appearance-none rounded border border-muted bg-panel transition-colors checked:border-accent checked:bg-accent disabled:cursor-not-allowed disabled:opacity-40}
   .check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");background-size:100%}
   [data-theme=dark] .check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230E1117' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")}

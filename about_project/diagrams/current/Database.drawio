@@ -1,0 +1,127 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36" version="29.6.6">
+  <diagram id="Фактическая модель данных" name="Фактическая модель данных">
+    <mxGraphModel dx="1305" dy="1041" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1840" pageHeight="1280" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=25;fontStyle=1;fontColor=#FFFFFF;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Фактическая модель данных — SQLAlchemy" vertex="1">
+          <mxGeometry height="40" width="1780" x="30" y="15" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1;fontColor=#b45309;strokeColor=none;fillColor=none;" value="Нет таблиц IngestJobs, ArtifactSources/ArtifactNotes и LangGraph checkpoints." vertex="1">
+          <mxGeometry height="45" width="1780" x="30" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_users" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="users&lt;br&gt;id UUID PK&lt;br&gt;first_name, surname&lt;br&gt;email nullable unique&lt;br&gt;password_hash nullable" vertex="1">
+          <mxGeometry height="210" width="520" x="30" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_refresh_tokens" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="refresh_tokens&lt;br&gt;id UUID PK&lt;br&gt;user_id FK → users&lt;br&gt;token_hash unique&lt;br&gt;expires_at, revoked_at" vertex="1">
+          <mxGeometry height="210" width="520" x="30" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_auth_events" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="auth_events&lt;br&gt;id UUID PK&lt;br&gt;user_id FK nullable → users&lt;br&gt;event, ip, user_agent&lt;br&gt;created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="30" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_user_settings" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="user_settings&lt;br&gt;user_id UUID PK/FK → users&lt;br&gt;theme, language, accent&lt;br&gt;text_size, brief_answers&lt;br&gt;updated_at" vertex="1">
+          <mxGeometry height="210" width="520" x="30" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_notebooks" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="notebooks&lt;br&gt;id INT PK&lt;br&gt;owner_id UUID FK nullable → users&lt;br&gt;title, created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="650" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_sources" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="sources&lt;br&gt;id INT PK&lt;br&gt;notebook_id INT FK&lt;br&gt;owner_id UUID FK nullable&lt;br&gt;filename, kind, path&lt;br&gt;status, error, active, created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="650" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_chunks" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="chunks&lt;br&gt;id INT PK; source_id INT FK&lt;br&gt;idx unique per source; text&lt;br&gt;page, start_s, end_s&lt;br&gt;embedding Vector(1024); embed_model&lt;br&gt;tsv generated; GIN index" vertex="1">
+          <mxGeometry height="210" width="520" x="650" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_messages" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="messages&lt;br&gt;id UUID PK; notebook_id INT FK&lt;br&gt;role, text, via_voice, evidence&lt;br&gt;tokens_used, tokens_estimated&lt;br&gt;created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="1260" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_citations" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="citations&lt;br&gt;id INT PK; message_id UUID FK&lt;br&gt;source_id/chunk_id nullable FK&lt;br&gt;marker, quote, page, start_s, end_s" vertex="1">
+          <mxGeometry height="210" width="520" x="1260" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_notes" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="notes&lt;br&gt;id UUID PK; notebook_id INT FK&lt;br&gt;origin, text&lt;br&gt;message_id/source_id nullable FK&lt;br&gt;quote, page, start_s, created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="1260" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl_artifacts" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="artifacts&lt;br&gt;id UUID PK; notebook_id INT FK&lt;br&gt;kind, status, progress, content JSONB&lt;br&gt;audio_key, error&lt;br&gt;tokens_used, tokens_estimated, created_at" vertex="1">
+          <mxGeometry height="210" width="520" x="1260" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="rel1" edge="1" parent="1" source="tbl_users" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_notebooks" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel2" edge="1" parent="1" source="tbl_users" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_refresh_tokens" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel3" edge="1" parent="1" source="tbl_users" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_auth_events" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="10" y="235" />
+              <mxPoint x="10" y="755.0000000000002" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel4" edge="1" parent="1" source="tbl_users" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_user_settings" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="580" y="290" />
+              <mxPoint x="580" y="1015" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel5" edge="1" parent="1" source="tbl_notebooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_sources" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel6" edge="1" parent="1" source="tbl_notebooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_messages" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel7" edge="1" parent="1" source="tbl_notebooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_notes" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1230" y="290" />
+              <mxPoint x="1230" y="800" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel8" edge="1" parent="1" source="tbl_notebooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_artifacts" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="270" />
+              <mxPoint x="1200" y="1015" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel9" edge="1" parent="1" source="tbl_sources" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_chunks" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel10" edge="1" parent="1" source="tbl_sources" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_citations" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel11" edge="1" parent="1" source="tbl_sources" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_notes" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="910" y="610" />
+              <mxPoint x="1210" y="610" />
+              <mxPoint x="1210" y="755" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel12" edge="1" parent="1" source="tbl_chunks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_citations" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="630" />
+              <mxPoint x="1470" y="630" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel13" edge="1" parent="1" source="tbl_messages" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_citations" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel14" edge="1" parent="1" source="tbl_messages" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="tbl_notes" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1810" y="235" />
+              <mxPoint x="1810" y="755.0000000000002" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

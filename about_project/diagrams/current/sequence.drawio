@@ -1,0 +1,160 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36" version="29.6.6">
+  <diagram id="Текущие процессы" name="Текущие процессы">
+    <mxGraphModel dx="1491" dy="1190" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1030" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=25;fontStyle=1;fontColor=#ffffff;strokeColor=#2D7600;fillColor=#60a917;whiteSpace=wrap;" value="Текущие процессы приложения" vertex="1">
+          <mxGeometry height="40" width="1800" x="35" y="15" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontColor=#475569;strokeColor=none;fillColor=none;" value="Потоки по API, worker, поиску и фронтенду. Оранжевые узлы фиксируют ограничения текущей реализации." vertex="1">
+          <mxGeometry height="30" width="1800" x="35" y="56" as="geometry" />
+        </mxCell>
+        <mxCell id="rt1" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#ffffff;strokeColor=#2D7600;fillColor=#60a917;whiteSpace=wrap;" value="Загрузка источника" vertex="1">
+          <mxGeometry height="25" width="1750" x="35" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n0" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="POST upload: проверка формата/50 МБ; storage; Source=queued; 202" vertex="1">
+          <mxGeometry height="142" width="270" x="35" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Celery sources.ingest; worker claim → processing" vertex="1">
+          <mxGeometry height="142" width="270" x="340" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1e1" edge="1" parent="1" source="r1n0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r1n1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Документ: извлечение текста. Аудио: FFmpeg по 240 с → Zehn STT" vertex="1">
+          <mxGeometry height="142" width="270" x="645" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1e2" edge="1" parent="1" source="r1n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r1n2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Чанки → Zehn embeddings → заменить старые чанки source" vertex="1">
+          <mxGeometry height="142" width="270" x="950" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1e3" edge="1" parent="1" source="r1n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r1n3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="ready или failed + причина; retry ≤3; cancel между шагами" vertex="1">
+          <mxGeometry height="142" width="270" x="1255" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1e4" edge="1" parent="1" source="r1n3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r1n4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Frontend опрашивает статус; SSE progress и IngestJobs отсутствуют" vertex="1">
+          <mxGeometry height="142" width="270" x="1560" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r1e5" edge="1" parent="1" source="r1n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r1n5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rt2" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#ffffff;strokeColor=#2D7600;fillColor=#60a917;whiteSpace=wrap;" value="Чат и поиск" vertex="1">
+          <mxGeometry height="25" width="1750" x="35" y="288" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n0" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="POST /ask или /ask/stream; owner check; последние 8 сообщений" vertex="1">
+          <mxGeometry height="142" width="270" x="35" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="active + ready источники notebook; нет source_ids фильтра" vertex="1">
+          <mxGeometry height="142" width="270" x="340" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2e1" edge="1" parent="1" source="r2n0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r2n1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Обзор: до 240 → dedupe → максимум 10; иначе vector + PostgreSQL FTS" vertex="1">
+          <mxGeometry height="142" width="270" x="645" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2e2" edge="1" parent="1" source="r2n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r2n2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Слить результаты → dedupe → Zehn rerank; порог 0.3" vertex="1">
+          <mxGeometry height="142" width="270" x="950" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2e3" edge="1" parent="1" source="r2n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r2n3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="LLM генерирует с [n], либо фиксированный ответ при нулевых результатах" vertex="1">
+          <mxGeometry height="142" width="270" x="1255" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2e4" edge="1" parent="1" source="r2n3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r2n4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Citation из маркеров; messages сохраняются; stream API отдаёт SSE" vertex="1">
+          <mxGeometry height="142" width="270" x="1560" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="r2e5" edge="1" parent="1" source="r2n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r2n5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rt3" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#ffffff;strokeColor=#2D7600;fillColor=#60a917;whiteSpace=wrap;" value="Голос" vertex="1">
+          <mxGeometry height="25" width="1750" x="35" y="508" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n0" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="POST /api/ws/ticket; одноразовый Redis ticket TTL 30 с" vertex="1">
+          <mxGeometry height="142" width="270" x="35" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="WebSocket проверяет notebook/ticket; MediaRecorder отправляет блоки" vertex="1">
+          <mxGeometry height="142" width="270" x="340" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3e1" edge="1" parent="1" source="r3n0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r3n1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Backend копит запись целиком до stop; лимит 50 МБ; Zehn STT" vertex="1">
+          <mxGeometry height="142" width="270" x="645" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3e2" edge="1" parent="1" source="r3n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r3n2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="RAG ответ; user/assistant сообщения сохраняются" vertex="1">
+          <mxGeometry height="142" width="270" x="950" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3e3" edge="1" parent="1" source="r3n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r3n3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Zehn TTS озвучивает текст целиком одним файлом; WS закрывается" vertex="1">
+          <mxGeometry height="142" width="270" x="1255" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3e4" edge="1" parent="1" source="r3n3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r3n4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r3n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Нет live duplex, серверного VAD и barge-in отмены LLM/TTS" vertex="1">
+          <mxGeometry height="142" width="270" x="1560" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="r3e5" edge="1" parent="1" source="r3n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r3n5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rt4" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#ffffff;strokeColor=#2D7600;fillColor=#60a917;whiteSpace=wrap;" value="Studio" vertex="1">
+          <mxGeometry height="25" width="1750" x="35" y="728" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n0" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="POST artifacts; Artifact=generating; Celery; HTTP 202" vertex="1">
+          <mxGeometry height="142" width="270" x="35" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Worker выбирает active+ready источники текущего notebook" vertex="1">
+          <mxGeometry height="142" width="270" x="340" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4e1" edge="1" parent="1" source="r4n0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r4n1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Читает до 80 чанков; выбирает до 8 уникальных фрагментов" vertex="1">
+          <mxGeometry height="142" width="270" x="645" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4e2" edge="1" parent="1" source="r4n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r4n2" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="Один LLM вызов строит JSON title/lines/quiz, max_tokens=1000" vertex="1">
+          <mxGeometry height="142" width="270" x="950" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4e3" edge="1" parent="1" source="r4n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r4n3" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="audio: один TTS, один голос, текст ≤4096 символов" vertex="1">
+          <mxGeometry height="142" width="270" x="1255" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4e4" edge="1" parent="1" source="r4n3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r4n4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r4n5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;spacing=10;fillColor=#60a917;strokeColor=#2D7600;fontColor=#ffffff;" value="content/audio_key → ready/failed; Notes не входят в prompt" vertex="1">
+          <mxGeometry height="142" width="270" x="1560" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="r4e5" edge="1" parent="1" source="r4n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2D7600;fontSize=12;fillColor=#60a917;" target="r4n5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

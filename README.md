@@ -5,8 +5,8 @@ AI-powered notebooks for document and audio ingestion, source-grounded Q&A, cita
 ## Start the development stack
 
 1. Install Docker Desktop and start it. Compose starts in automatic provider mode; if no inference keys are configured, select the test provider in the UI.
-2. Run `docker compose up --build` from the repository root.
-3. Open `http://localhost:8080`. The API health check is `http://localhost:8080/health`.
+2. Run `powershell -ExecutionPolicy Bypass -File .\Start-Notebook.ps1` from the repository root. Alternatively run `docker compose up --build -d`.
+3. Open `http://localhost:8080`. The API health check is `http://localhost:8080/health`. Stop the containers with `powershell -ExecutionPolicy Bypass -File .\Stop-Notebook.ps1` (data is preserved).
 
 Compose starts PostgreSQL with pgvector, Redis, the FastAPI API, a Celery worker, the Next.js web app, Nginx and Silo (the maintained MinIO-compatible S3 object store). Source and generated audio objects go to S3; local runs without `S3_ENDPOINT_URL` use `backend/uploads` instead. Alembic migrations run before the API starts.
 
@@ -53,10 +53,19 @@ Every notebook and source operation checks the authenticated user. Q&A searches 
 
 ## Remaining work from the brief
 
-Q&A and voice Q&A now use a two-node LangGraph retrieval/generation flow, but PostgreSQL checkpointing is not yet configured. TanStack Query, local vLLM/Qwen and BGE models, local faster-whisper/Piper, Silero VAD, Langfuse/Ragas evaluations and the formal automated test suite are still unwired. Audio overview currently uses one synthesized voice, not distinct hosts. Password reset is incomplete. Mock answers are for UI/API development only. The Compose stack is a development baseline, not a hardened production deployment.
+The non-streamed Q&A endpoint uses a two-node LangGraph retrieval/generation flow; the SSE endpoint runs search and generation directly. PostgreSQL checkpointing is not configured. Voice is a record-stop-transcribe-answer-synthesize turn, not continuous duplex. TanStack Query, local vLLM/Qwen and BGE models, local faster-whisper/Piper, Silero VAD, Langfuse/Ragas evaluations and the formal automated test suite are still unwired. Audio overview currently uses one synthesized voice, not distinct hosts. Password reset is incomplete. Mock answers are for UI/API development only. The Compose stack is a development baseline, not a hardened production deployment.
 
 ## Local development
 
 For the API, start PostgreSQL with pgvector and Redis, configure the variables described in `.env.example`, install `backend/requirements.txt`, apply migrations with `alembic upgrade head` from `backend`, then run `uvicorn app.main:app --reload`. Run the Celery worker from the same directory with `celery -A app.worker.celery_app worker --loglevel=INFO`.
 
 For the UI, run `npm ci` and `npm run dev` in `frontend`. Configure a local reverse proxy or Next.js rewrite so `/api` and `/ws` reach the backend.
+
+## Project documentation
+
+See [about_project/README.md](about_project/README.md) for the requirements PDF, implementation phases, and current-state diagrams. Current diagrams describe implemented behavior; older target-design diagrams and Draw.io backups are kept in the archive.
+
+
+
+
+

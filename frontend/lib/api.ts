@@ -15,6 +15,7 @@ class ApiError extends Error {
 }
 
 type SessionPayload = { access_token: string; user: User };
+let sessionRenewal: Promise<SessionPayload> | null = null;
 
 async function raw<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -43,12 +44,21 @@ async function renew(): Promise<SessionPayload> {
   return session;
 }
 
+function renewSession(): Promise<SessionPayload> {
+  if (!sessionRenewal) {
+    sessionRenewal = renew().finally(() => { sessionRenewal = null; });
+  }
+  return sessionRenewal;
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const sentToken = accessToken;
   try {
     return await raw<T>(path, init);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    await renew();
+    // Another concurrent request may already have rotated the refresh cookie.
+    if (!accessToken || accessToken === sentToken) await renewSession();
     return raw<T>(path, init);
   }
 }
@@ -67,7 +77,7 @@ export async function authenticate(mode: "login" | "register", data: { email: st
 }
 
 export async function restoreSession(): Promise<User> {
-  return (await renew()).user;
+  return (await renewSession()).user;
 }
 
 export async function updateProfileName(name: string): Promise<User> {
@@ -139,13 +149,20 @@ export async function askNotebook(notebookId: number, question: string, viaVoice
 }
 
 export async function streamAsk(notebookId: number, question: string, onToken: (text: string) => void, viaVoice = false): Promise<void> {
-  const send = () => fetch(`${API}/notebooks/${notebookId}/ask/stream`, {
-    method: "POST", credentials: "include",
-    headers: { "Content-Type": "application/json", "X-AI-Provider": selectedAIProvider(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
-    body: JSON.stringify({ question, via_voice: viaVoice }),
-  });
+  let sentToken: string | null = null;
+  const send = () => {
+    sentToken = accessToken;
+    return fetch(`${API}/notebooks/${notebookId}/ask/stream`, {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json", "X-AI-Provider": selectedAIProvider(), ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+      body: JSON.stringify({ question, via_voice: viaVoice }),
+    });
+  };
   let response = await send();
-  if (response.status === 401) { await renew(); response = await send(); }
+  if (response.status === 401) {
+    if (!accessToken || accessToken === sentToken) await renewSession();
+    response = await send();
+  }
   if (!response.ok) {
     let message = "Не удалось начать поток ответа";
     try {
@@ -212,12 +229,16 @@ export async function getSourceContent(sourceId: number) {
 }
 
 export async function getSourceFile(sourceId: number): Promise<Blob> {
-  const request = () => fetch(`${API}/sources/${sourceId}/file`, {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, credentials: "include",
-  });
+  let sentToken: string | null = null;
+  const request = () => {
+    sentToken = accessToken;
+    return fetch(`${API}/sources/${sourceId}/file`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, credentials: "include",
+    });
+  };
   let response = await request();
   if (response.status === 401) {
-    await renew();
+    if (!accessToken || accessToken === sentToken) await renewSession();
     response = await request();
   }
   if (!response.ok) throw new Error("Не удалось открыть файл");
@@ -253,7 +274,7 @@ export async function deleteNote(notebookId: number, noteId: string) {
   return apiRequest<void>(`/notebooks/${notebookId}/notes/${noteId}`, { method: "DELETE" });
 }
 
-export type ArtifactRecord = { id: string; kind: "guide" | "brief" | "timeline" | "quiz" | "audio" | "glossary"; title: string; status: "generating" | "ready" | "failed"; progress: number; lines: { sp?: string; t: string }[]; quiz?: { q: string; opts: string[]; ok: number; why: string }[]; error?: string | null; audio_available?: boolean; tokens_used: number; tokens_estimated: boolean };
+export type ArtifactRecord = { id: string; kind: "guide" | "brief" | "timeline" | "quiz" | "audio" | "glossary"; title: string; status: "generating" | "ready" | "failed"; progress: number; lines: { sp?: string; t: string; start_s?: number; end_s?: number }[]; quiz?: { q: string; opts: string[]; ok: number; why: string }[]; error?: string | null; audio_available?: boolean; tokens_used: number; tokens_estimated: boolean };
 
 export async function getArtifacts(notebookId: number): Promise<ArtifactRecord[]> {
   return apiRequest<ArtifactRecord[]>(`/notebooks/${notebookId}/artifacts`);
@@ -265,9 +286,18 @@ export async function createArtifact(notebookId: number, kind: ArtifactRecord["k
 
 export async function getArtifactAudio(notebookId: number, artifactId: string): Promise<Blob> {
   const path = `${API}/notebooks/${notebookId}/artifacts/${artifactId}/audio`;
-  const send = () => fetch(path, { credentials: "include", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+  let sentToken: string | null = null;
+  const send = () => {
+    sentToken = accessToken;
+    return fetch(path, { credentials: "include", headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+  };
   let response = await send();
-  if (response.status === 401) { await renew(); response = await send(); }
+  if (response.status === 401) {
+    if (!accessToken || accessToken === sentToken) await renewSession();
+    response = await send();
+  }
   if (!response.ok) throw new Error("Не удалось загрузить аудио");
   return response.blob();
 }
+
+

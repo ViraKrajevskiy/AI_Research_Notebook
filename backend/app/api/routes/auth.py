@@ -3,15 +3,16 @@ import hmac
 import json
 import logging
 import os
-import re
 import secrets
+import smtplib
+import ssl
 import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import create_access_token, get_current_user
 from app.db.database import get_db
 from app.models.model import AuthEvent, RefreshToken, User
+from app.validators import nonblank_password, normalize_email, required_text, six_digit_code
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 password_hash = PasswordHash.recommended()
@@ -28,25 +30,51 @@ log = logging.getLogger(__name__)
 
 
 class Credentials(BaseModel):
-    email: str = Field(min_length=3, max_length=255)
+    email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return normalize_email(value)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return nonblank_password(value)
 
 
 class Registration(Credentials):
     name: str = Field(min_length=1, max_length=150)
     code: str = Field(pattern=r"^\d{6}$")
 
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        return required_text(value)
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, value: str) -> str:
+        return six_digit_code(value)
+
 
 class RegistrationCodeRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=255)
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return normalize_email(value)
 
 
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
 
-
-def _valid_email(email: str) -> bool:
-    return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email))
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        return required_text(value)
 
 
 def _token_hash(token: str) -> str:
@@ -56,7 +84,50 @@ def _token_hash(token: str) -> str:
 def _send_registration_code(email: str, code: str) -> None:
     provider = os.getenv("EMAIL_PROVIDER", "mock").strip().lower()
     if provider == "mock":
-        log.warning("DEV ONLY: registration code for %s is %s", email, code)
+        app_env = os.getenv("APP_ENV", "production").strip().lower()
+        if app_env in {"development", "dev", "local", "test"}:
+            log.warning("DEV ONLY email verification code | email=%s | code=%s", email, code)
+        else:
+            log.warning("Mock email provider is active in %s; verification code suppressed", app_env or "production")
+        return
+    if provider == "brevo":
+        host = os.getenv("EMAIL_SMTP_HOST", "smtp-relay.brevo.com").strip()
+        user = os.getenv("EMAIL_SMTP_USER", "").strip()
+        password = os.getenv("EMAIL_SMTP_PASSWORD", "").strip()
+        sender = os.getenv("EMAIL_FROM", "").strip()
+        try:
+            port = int(os.getenv("EMAIL_SMTP_PORT", "587"))
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail="EMAIL_SMTP_PORT должен быть числом") from exc
+        if port not in {465, 587}:
+            raise HTTPException(status_code=503, detail="Для Brevo укажи порт 587 или 465")
+        if not all((host, user, password, sender)):
+            raise HTTPException(
+                status_code=503,
+                detail="Для Brevo задайте EMAIL_SMTP_USER, EMAIL_SMTP_PASSWORD и EMAIL_FROM",
+            )
+        from email.message import EmailMessage
+
+        message = EmailMessage()
+        message["From"] = sender
+        message["To"] = email
+        message["Subject"] = "Код подтверждения AI Research Notebook"
+        message.set_content(f"Ваш код подтверждения: {code}. Он действует 10 минут.")
+        try:
+            if port == 465:
+                smtp_client = smtplib.SMTP_SSL(host, port, timeout=10, context=ssl.create_default_context())
+            else:
+                smtp_client = smtplib.SMTP(host, port, timeout=10)
+            with smtp_client as smtp:
+                if port == 587:
+                    smtp.ehlo()
+                    smtp.starttls(context=ssl.create_default_context())
+                smtp.ehlo()
+                smtp.login(user, password)
+                smtp.send_message(message)
+        except (OSError, smtplib.SMTPException, TimeoutError) as exc:
+            log.warning("Registration email delivery failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=502, detail="Не удалось отправить письмо с кодом через Brevo") from exc
         return
     if provider != "resend":
         raise HTTPException(status_code=503, detail="Неизвестный почтовый провайдер")
@@ -189,9 +260,7 @@ def _rate_limit(request: Request) -> None:
 
 @router.post("/register/code", status_code=202)
 def request_registration_code(payload: RegistrationCodeRequest):
-    email = payload.email.strip().lower()
-    if not _valid_email(email):
-        raise HTTPException(status_code=422, detail="Укажите корректный email")
+    email = payload.email
     code = f"{secrets.randbelow(1_000_000):06d}"
     _store_registration_code(email, code)
     _send_registration_code(email, code)
@@ -200,9 +269,7 @@ def request_registration_code(payload: RegistrationCodeRequest):
 
 @router.post("/register", status_code=201)
 def register(payload: Registration, response: Response, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
-    if not _valid_email(email):
-        raise HTTPException(status_code=422, detail="Укажите корректный email")
+    email = payload.email
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="Аккаунт с таким email уже существует")
     if not _consume_registration_code(email, payload.code):
@@ -225,8 +292,8 @@ def register(payload: Registration, response: Response, db: Session = Depends(ge
 @router.post("/login")
 def login(payload: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
     _rate_limit(request)
-    email = payload.email.strip().lower()
-    user = db.scalar(select(User).where(User.email == email)) if _valid_email(email) else None
+    email = payload.email
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or user.password_hash is None or not password_hash.verify(payload.password, user.password_hash):
         _audit(db, request, "login_failed", user.id if user else None)
         db.commit()
@@ -274,9 +341,7 @@ def me(user: User = Depends(get_current_user)):
 
 @router.patch("/me")
 def update_profile(payload: ProfileUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(status_code=422, detail="Имя не может быть пустым")
+    name = payload.name
     user.first_name, _, user.surname = name.partition(" ")
     db.commit()
     db.refresh(user)

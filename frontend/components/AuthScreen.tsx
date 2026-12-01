@@ -5,6 +5,7 @@ import type { Dict } from "@/lib/i18n";
 import type { User } from "@/lib/types";
 import LangToggle from "./LangToggle";
 import { authenticate, requestRegistrationCode } from "@/lib/api";
+import { isValidDisplayName, isValidEmail, isValidEmailCode, isValidPassword, normalizeEmail } from "@/lib/validation";
 
 export function Logo({ size = 32 }: { size?: number }) {
   return (
@@ -26,11 +27,11 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const em = email.trim().toLowerCase();
+    const em = normalizeEmail(email);
     setErr(""); setServerError("");
-    if (!/^\S+@\S+\.\S+$/.test(em)) return setErr("invalidEmail");
-    if (pass.length < 8) return setErr("shortPassword");
-    if (reg && !name.trim()) return setErr("missingName");
+    if (!isValidEmail(em)) return setErr("invalidEmail");
+    if (!isValidPassword(pass)) return setServerError("Пароль должен содержать от 8 до 128 символов и не состоять только из пробелов.");
+    if (reg && !isValidDisplayName(name)) return setServerError("Имя должно содержать от 1 до 150 символов.");
     setBusy(true);
     try {
       if (reg && !codeSent) {
@@ -39,7 +40,7 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
         setServerError("Код отправлен. В локальном mock-режиме возьми его из логов backend.");
         return;
       }
-      if (reg && !/^\d{6}$/.test(code)) return setServerError("Введи шестизначный код из письма.");
+      if (reg && !isValidEmailCode(code)) return setServerError("Введи шестизначный код из письма.");
       const user = await authenticate(reg ? "register" : "login", { email: em, password: pass, ...(reg ? { name: name.trim(), code } : {}) });
       onAuth(user);
     } catch (error) {
@@ -48,8 +49,8 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
   };
 
   return (
-    <div className="grid min-h-full place-items-center overflow-auto bg-bg p-5">
-      <div className="flex w-full max-w-[400px] flex-col gap-3.5 rounded-2xl border border-line bg-panel p-7">
+    <div className="grid min-h-dvh place-items-center overflow-auto bg-bg p-5">
+      <div className="flex w-full max-w-[420px] flex-col gap-3.5 rounded-2xl border border-line bg-panel p-6 shadow-[var(--elev)] sm:p-7">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 font-semibold"><Logo /> Research Notebook</div>
           <LangToggle />
@@ -65,10 +66,10 @@ export default function AuthScreen({ onAuth }: { onAuth: (u: User) => void }) {
             ))}
           </div>
           <form onSubmit={submit} noValidate className="flex flex-col gap-3.5">
-            {reg && <label className="field">{t.name}<input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>}
-            <label className="field">{t.email}<input className="input" type="email" value={email} onChange={(e) => { if (e.target.value !== email) { setCodeSent(false); setCode(""); } setEmail(e.target.value); }} autoComplete="email" /></label>
+            {reg && <label className="field">{t.name}<input className="input" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>}
+            <label className="field">{t.email}<input className="input" type="email" value={email} maxLength={254} onChange={(e) => { if (e.target.value !== email) { setCodeSent(false); setCode(""); } setEmail(e.target.value); }} autoComplete="email" /></label>
             {reg && codeSent && <label className="field">Код из письма<input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} /></label>}
-            <label className="field">{t.password}<input className="input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete={reg ? "new-password" : "current-password"} /></label>
+            <label className="field">{t.password}<input className="input" type="password" value={pass} maxLength={128} onChange={(e) => setPass(e.target.value)} autoComplete={reg ? "new-password" : "current-password"} /></label>
             <div role="alert" className="min-h-[18px] text-[13px] text-warn">{serverError || (err && t[err])}</div>
             <button disabled={busy} className="btn btn-primary w-full py-2.5 disabled:opacity-60">{busy ? "…" : reg && codeSent ? "Подтвердить email" : reg ? t.signUp : t.signIn}</button>
           </form>

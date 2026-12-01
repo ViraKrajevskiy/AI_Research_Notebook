@@ -48,8 +48,14 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
   const themeName = c[THEME_KEY[mode]];
   const [q, setQ] = useState("");
   const [sending, setSending] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs]);
+  const [atLatest, setAtLatest] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !stickToBottom.current) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: msgs.length > 1 ? "smooth" : "auto" });
+  }, [msgs]);
   const send = (t: string) => {
     const value = t.trim();
     if (!value || sending) return;
@@ -58,28 +64,38 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
   };
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-col">
-      <header className="flex items-center gap-1 border-b border-line px-3 py-2.5 md:px-4">
+    <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+      <header className="relative z-20 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-panel px-2 md:px-3">
         <button className="icon-btn hidden md:grid" onClick={onLeft} aria-pressed={left} aria-label={left ? c.hideSources : c.showSources} title={c.sourcesTitle}><Icon n="panelL" /></button>
-        <div className="min-w-0 flex-1 px-2">
-          <h1 className="truncate font-display text-[19px] font-semibold tracking-tight md:text-[22px]">{title}</h1>
-          <p className="truncate text-[13px] text-muted">{f(c.scope, { n: scope })}</p>
+        <div className="min-w-0 flex-1 px-1.5">
+          <h1 className="truncate font-display text-[17px] font-semibold tracking-tight md:text-[20px]">{title}</h1>
+          <p className="truncate text-xs text-muted">{f(c.scope, { n: scope })}</p>
         </div>
         <ModelPicker variant="compact" />
-        <LangToggle className="mx-1" />
+        <LangToggle className="mx-0.5 shrink-0" />
         <button className="icon-btn" onClick={onTheme} title={f(c.themeTitle, { mode: themeName })} aria-label={f(c.themeAria, { mode: themeName })}><Icon n={THEME_ICON[mode]} /></button>
         <button className="icon-btn hidden md:grid" onClick={onRight} aria-pressed={right} aria-label={right ? c.hideMaterials : c.showMaterials} title={c.materialsTitle}><Icon n="panelR" /></button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-4 py-4 md:px-6" aria-live="polite">
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-5">
-          {msgs.length === 0 && <p className="max-w-[420px] text-muted">{scope ? c.emptyWith : c.emptyWithout}</p>}
+      <div ref={scroller} onScroll={(event) => {
+        const el = event.currentTarget;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+        stickToBottom.current = atBottom;
+        setAtLatest(atBottom);
+      }} className="chat-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto overscroll-y-auto px-4 py-5 md:px-6" aria-label={c.history} aria-live="polite" tabIndex={0}>
+        <div className="mx-auto flex w-full max-w-[760px] shrink-0 flex-col gap-4">
+          {msgs.length === 0 && (
+            <div className="mt-6 rounded-2xl border border-line bg-panel px-5 py-6 shadow-[var(--elev)] sm:mt-10 sm:px-7">
+              <p className="font-display text-[22px] font-semibold tracking-tight">{title}</p>
+              <p className="mt-2 max-w-[440px] leading-relaxed text-muted">{scope ? c.emptyWith : c.emptyWithout}</p>
+            </div>
+          )}
           {msgs.map((m, i) => m.role === "q" ? (
-            <div key={i} className="max-w-[80%] self-end rounded-xl rounded-br-sm bg-accent px-4 py-2.5 text-accent-ink">
+            <div key={i} className="max-w-[min(80%,36rem)] self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-4 py-2.5 leading-relaxed text-accent-ink shadow-sm">
               {m.voice && <span className="mr-1.5 text-xs opacity-80">{c.voiceTag}</span>}{m.parts.join("")}
             </div>
           ) : (
-            <article key={i} style={{ fontSize: "var(--read)" }} className="rounded-xl border border-line bg-panel px-5 py-4 font-serif leading-relaxed">
+            <article key={i} style={{ fontSize: "var(--read)" }} className="min-w-0 rounded-2xl border border-line bg-panel px-4 py-4 font-serif leading-relaxed shadow-[var(--elev)] sm:px-5">
               <p className="whitespace-pre-line">
                 {m.note && c.notes[m.note]}
                 {m.parts.map((p, j) => typeof p === "string" ? <FormattedText key={j} text={p} /> : (
@@ -112,18 +128,26 @@ export default function Chat({ title, notebookId, msgs, scope, onAsk, onCite, on
               </div>
             </article>
           ))}
-          <div ref={end} />
         </div>
       </div>
+      {!atLatest && <button type="button" onClick={() => {
+        const el = scroller.current;
+        if (!el) return;
+        stickToBottom.current = true;
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+        setAtLatest(true);
+      }} className="absolute bottom-24 right-5 z-10 rounded-full border border-line bg-panel px-4 py-2 text-xs font-medium text-ink shadow-[var(--elev)] hover:border-accent hover:bg-soft" aria-label={c.latest}>
+        ↓ {c.latest}
+      </button>}
 
       {voice ? <Voice notebookId={notebookId} onResult={onVoiceResult} onClose={() => setVoice(false)} /> : (
-        <div className="mx-auto flex w-full max-w-[780px] flex-col gap-2 px-4 pb-4 pt-1.5 md:px-6">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-2 px-4 pb-4 pt-2 md:px-6">
           <div className="flex flex-wrap gap-2">
             {SUGG.map((s) => (
               <button key={s} onClick={() => send(s)} className="chip">{s}</button>
             ))}
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); send(q); }} className="flex items-center gap-1 rounded-2xl border border-line bg-panel p-1.5 transition-colors focus-within:border-accent">
+          <form onSubmit={(e) => { e.preventDefault(); send(q); }} className="chat-composer flex items-center gap-1 rounded-2xl border border-line bg-panel p-1.5 shadow-[var(--elev)] transition-colors focus-within:border-accent">
             <input value={q} disabled={sending} onChange={(e) => setQ(e.target.value)} aria-label={c.question} placeholder={c.placeholder}
               className="min-w-0 flex-1 bg-transparent px-3 py-2.5 outline-none" autoComplete="off" />
             <button type="button" className="icon-btn" onClick={() => setVoice(true)} title={c.voiceMode} aria-label={c.voiceMode}><Icon n="mic" /></button>

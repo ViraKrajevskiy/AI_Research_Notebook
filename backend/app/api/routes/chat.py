@@ -2,7 +2,7 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,7 +12,8 @@ from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.models.rag import Citation, Message, Source
 from app.llm import zehn
-from app.rag.search import answer, build_prompt, citation_payload, search
+from app.rag.search import answer, build_prompt, citation_payload, no_results_message, search
+from app.validators import required_text
 
 router = APIRouter(tags=["chat"])
 log = logging.getLogger(__name__)
@@ -28,6 +29,11 @@ def _request_provider(request: Request) -> str:
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
     via_voice: bool = False
+
+    @field_validator("question")
+    @classmethod
+    def validate_question(cls, value: str) -> str:
+        return required_text(value)
 
 
 def _recent_history(db: Session, notebook_id: int) -> list[dict[str, str]]:
@@ -111,7 +117,7 @@ def stream_ask(
     history = _recent_history(db, notebook_id)
     question = payload.question.strip()
     provider = _request_provider(request)
-    hits = search(db, notebook_id, user.id, question)
+    hits = search(db, notebook_id, user.id, question, history=history)
 
     def events():
         text = ""
@@ -125,7 +131,7 @@ def stream_ask(
                     yield "event: token\ndata: " + json.dumps({"text": token}, ensure_ascii=False) + "\n\n"
                 citations = citation_payload(text, hits)
             else:
-                text = "Я не нашёл текстовых фрагментов среди активных обработанных источников. Проверь, что нужный файл включён слева, имеет статус «Готов к вопросам» и содержит извлекаемый текст."
+                text = no_results_message(question)
                 citations = []
                 yield "event: token\ndata: " + json.dumps({"text": text}, ensure_ascii=False) + "\n\n"
             ids = _store_turn(db, notebook_id, question, text, citations, payload.via_voice, usage)

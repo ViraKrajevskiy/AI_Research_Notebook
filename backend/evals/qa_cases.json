@@ -1,0 +1,23 @@
+[
+  {
+    "case_id": "overview_voice_requirements",
+    "query": "What does the requirement say about live voice and interruptions?",
+    "expected_sources": ["ai_research_notebook_requirements.pdf"],
+    "expected_terms": ["voice activity detection", "interrupt", "speech synthesis"],
+    "target_language": "English"
+  },
+  {
+    "case_id": "two_host_audio_overview",
+    "query": "Which speakers and transcript behavior are required for Audio Overview?",
+    "expected_sources": ["ai_research_notebook_requirements.pdf"],
+    "expected_terms": ["two hosts", "different voices", "synchronized transcript"],
+    "target_language": "English"
+  },
+  {
+    "case_id": "retrieval_citations",
+    "query": "How should answers be grounded and cited to the selected sources?",
+    "expected_sources": ["ai_research_notebook_requirements.pdf"],
+    "expected_terms": ["selected sources", "citations", "grounded"],
+    "target_language": "English"
+  }
+]

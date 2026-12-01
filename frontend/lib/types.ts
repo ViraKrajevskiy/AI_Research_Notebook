@@ -16,7 +16,7 @@ export type ArtKind = "guide" | "brief" | "timeline" | "quiz" | "audio" | "gloss
 export type Quiz = { q: string; opts: string[]; ok: number; why: string };
 export type Artifact = {
   id: string; kind: ArtKind; title: string; status: "generating" | "ready" | "failed"; progress: number;
-  lines: { sp?: string; t: string }[]; quiz?: Quiz[]; error?: string; audioUrl?: string;
+  lines: { sp?: string; t: string; start_s?: number; end_s?: number }[]; quiz?: Quiz[]; error?: string; audioUrl?: string;
   tokensUsed?: number; tokensEstimated?: boolean;
 };
 export type NbData = { sources: Source[]; msgs: Msg[]; notes: Note[]; arts: Artifact[] };

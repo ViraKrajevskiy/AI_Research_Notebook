@@ -42,12 +42,17 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
+      APP_ENV: ${APP_ENV:-development}
       DB_NAME: ${DB_NAME:-AiResearchNotebook}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       AI_MODE: ${AI_MODE:-auto}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-mock}
       EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-smtp-relay.brevo.com}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-587}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
+      EMAIL_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       ZEHN_BASE_URL: ${ZEHN_BASE_URL:-https://api.zehnmind.com/v1}
       ZEHN_API_KEY: ${ZEHN_API_KEY:-not-configured}

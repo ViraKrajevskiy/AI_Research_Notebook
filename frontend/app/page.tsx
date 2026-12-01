@@ -21,6 +21,7 @@ type View = "src" | "chat" | "view";
 const NAV: [View, IconName][] = [["src", "book"], ["chat", "chat"], ["view", "layers"]];
 const empty = (): NbData => ({ sources: [], msgs: [], notes: [], arts: [] });
 const plain = (m: Msg) => m.parts.map((p) => (typeof p === "string" ? p : `[${p.n}]`)).join("").trim();
+const firstCitation = (m: Msg) => m.parts.find((part): part is Cite => typeof part !== "string");
 function toSource(s: SourceRecord): NbData["sources"][number] {
   return { id: s.id, title: s.title, kind: s.kind, status: s.status, active: s.active, progress: s.status === "ready" ? 100 : undefined, reason: s.reason ?? undefined };
 }
@@ -158,9 +159,16 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
   useEffect(() => {
     if (!loaded || !nb || (!sources.some((s) => s.status === "queued" || s.status === "processing") && !arts.some((a) => a.status === "generating"))) return;
     const i = setInterval(() => {
-      Promise.all([getSources(nb), getArtifacts(nb)]).then(([rows, artifacts]) => setData((d) => ({
-        ...d, [nb]: { ...(d[String(nb)] ?? empty()), sources: rows.map(toSource), arts: artifacts.map(toArtifact) },
-      }))).catch(() => {});
+      Promise.all([getSources(nb), getArtifacts(nb)]).then(([rows, artifacts]) => setData((d) => {
+        const current = d[String(nb)] ?? empty();
+        const loadedSources = new Map(current.sources.map((source) => [source.id, source]));
+        return { ...d, [nb]: {
+          ...current,
+          // Polling refreshes status without discarding text/media already loaded in Viewer.
+          sources: rows.map((row) => ({ ...loadedSources.get(row.id), ...toSource(row) })),
+          arts: artifacts.map(toArtifact),
+        } };
+      })).catch(() => {});
     }, 2500);
     return () => clearInterval(i);
   }, [loaded, nb, sources, arts]);
@@ -209,11 +217,12 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
       return failed;
     }
   };
-  const addNote = async (text: string, from?: string, cite?: Cite, fromKey?: "assistant") => {
+  const addNote = async (text: string, from?: string, cite?: Cite, fromKey?: "assistant"): Promise<boolean> => {
     try {
       const created = await createNote(nb, { text, origin: fromKey ? "answer" : cite ? "highlight" : "manual", cite });
       patch((r) => ({ ...r, notes: [toNote(created), ...r.notes] }));
-    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить заметку"); }
+      return true;
+    } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить заметку"); return false; }
   };
   const openNotes = () => { setTab("notes"); setView("view"); };
   const make = async (k: ArtKind) => {
@@ -272,13 +281,14 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
   if (!loaded) return null;
   if (!nbs.length) return <div className="grid h-dvh place-items-center p-6 text-center text-warn" role="alert">{workspaceError || "Не удалось подключиться к API"}</div>;
   const scope = sources.filter((s) => s.active && s.status === "ready").length;
-  const show = (v: View) => (view === v ? "flex" : "hidden md:flex");
+  const pane = (v: View, open: boolean) =>
+    `${view === v ? "flex" : "max-md:hidden"} ${open ? "md:flex" : "md:hidden"} min-h-0 min-w-0 flex-col overflow-hidden`;
 
   return (
-    <div className="flex h-dvh flex-col" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] md:[grid-template-columns:var(--cols)]"
-        style={{ ["--cols" as string]: `${layout.l ? "clamp(240px,22vw,300px)" : "0px"} minmax(0,1fr) ${layout.r ? "clamp(320px,30vw,420px)" : "0px"}` } as React.CSSProperties}>
-        <div className={`${show("src")} min-h-0 min-w-0 flex-col overflow-hidden [&>*]:flex-1 ${layout.l ? "" : "md:invisible"}`}>
+    <div className="flex h-dvh flex-col overflow-hidden" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="grid min-h-0 min-w-0 flex-1 overflow-hidden grid-rows-[minmax(0,1fr)] md:[grid-template-columns:var(--cols)]"
+        style={{ ["--cols" as string]: `${layout.l ? "minmax(232px,272px)" : "0px"} minmax(0,1fr) ${layout.r ? "minmax(300px,380px)" : "0px"}` } as React.CSSProperties}>
+        <div className={`${pane("src", layout.l)} md:col-start-1 [&>*]:min-h-0 [&>*]:flex-1`}>
           <Sidebar notebooks={nbs} nb={nb} sources={sources} user={user} onSettings={() => setSettings(true)}
             onNb={(id) => { setNb(id); setOpen(null); setVoice(false); }} onNewNb={newNb}
             onFiles={addFiles}
@@ -288,21 +298,25 @@ function Workspace({ user, setUser }: { user: User; setUser: (user: User | null)
             onCancel={(id) => { void cancelSource(id).then(() => getSources(nb)).then((rows) => patch((r) => ({ ...r, sources: rows.map(toSource) }))).catch((error) => window.alert(error.message)); }}
             onDelete={(id) => { const mediaKey = sources.find((s) => s.id === id)?.mediaKey; void deleteSource(id).then(() => { if (mediaKey) void localMedia(mediaKey, null).catch(() => {}); patch((r) => ({ ...r, sources: r.sources.filter((s) => s.id !== id) })); if (open?.id === id) setOpen(null); }).catch((error) => window.alert(error.message)); }} />
         </div>
-        <div className={`${show("chat")} min-h-0 min-w-0 flex-col [&>*]:flex-1`}>
+        <div className={`${pane("chat", true)} md:col-start-2 bg-bg [&>*]:min-h-0 [&>*]:flex-1`}>
           <Chat title={nbs.find((b) => b.id === nb)?.title ?? ""} notebookId={nb} msgs={msgs} scope={scope} onAsk={ask} onCite={openCite}
-            onSave={(m) => { void addNote(plain(m), undefined, undefined, "assistant"); openNotes(); }}
+            onSave={(m) => { void addNote(plain(m), undefined, firstCitation(m), "assistant"); openNotes(); }}
             onVoiceResult={() => { void getMessages(nb).then((items) => setData((d) => ({ ...d, [nb]: { ...(d[String(nb)] ?? empty()), msgs: items.map(toMessage) } }))).catch(() => {}); }} voice={voice} setVoice={setVoice}
             left={layout.l} right={layout.r} onLeft={() => setLayout({ ...layout, l: !layout.l })} onRight={() => setLayout({ ...layout, r: !layout.r })}
             mode={prefs.mode} onTheme={cycleTheme} />
         </div>
-        <aside className={`${show("view")} min-h-0 min-w-0 flex-col overflow-auto border-l border-line bg-panel ${layout.r ? "p-4" : "p-4 md:invisible md:overflow-hidden md:border-0 md:p-0"}`}>
+        <aside className={`${pane("view", layout.r)} md:col-start-3 border-l border-line bg-panel`}>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-4">
           <RightPanel tab={tab} setTab={setTab}>
-            {tab === "src" && <Viewer source={sources.find((s) => s.id === open?.id)} loc={open?.loc} onClip={(t, cite) => { addNote(t, cite.tip, cite); setTab("notes"); }} />}
-            {tab === "notes" && <Notes notes={notes} onCite={openCite} onAdd={(t) => { void addNote(t); }}
-              onEdit={(id, text) => { void updateNote(nb, id, text).then(() => patch((r) => ({ ...r, notes: r.notes.map((n) => n.id === id ? { ...n, text } : n) }))).catch((error) => window.alert(error.message)); }}
+            {tab === "src" && <Viewer source={sources.find((s) => s.id === open?.id)} loc={open?.loc}
+              onClip={(t, cite) => { void addNote(t, cite.tip, cite).then((ok) => { if (ok) openNotes(); }); }}
+              onSaveSource={(source) => { void addNote(`Источник: ${source.title}`, source.title, { n: 1, id: source.id, tip: source.title, quote: source.title, loc: {} }).then((ok) => { if (ok) openNotes(); }); }} />}
+            {tab === "notes" && <Notes notes={notes} onCite={openCite} onAdd={(t) => addNote(t)}
+              onEdit={async (id, text) => { try { const updated = await updateNote(nb, id, text); patch((r) => ({ ...r, notes: r.notes.map((n) => n.id === id ? toNote(updated) : n) })); return true; } catch (error) { window.alert(error instanceof Error ? error.message : "Не удалось сохранить заметку"); return false; } }}
               onDelete={(id) => { void deleteNote(nb, id).then(() => patch((r) => ({ ...r, notes: r.notes.filter((n) => n.id !== id) }))).catch((error) => window.alert(error.message)); }} />}
             {tab === "studio" && <Studio arts={arts} scope={scope} onMake={make} onVoice={() => { setVoice(true); setView("chat"); }} onLoadAudio={(id) => { void loadArtifactAudio(id); }} />}
           </RightPanel>
+          </div>
         </aside>
       </div>
       <nav className="tabbar" aria-label={t.nav.label}>

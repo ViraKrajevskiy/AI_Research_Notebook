@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { isValidEmail, normalizeEmail, isValidPassword } from "@/lib/validation";
 
 type Step = "email" | "code" | "password" | "done";
 type Err = "errEmail" | "errCode" | "errShort" | "errMismatch" | "";
@@ -22,7 +23,9 @@ export default function ResetPassword({ onBack }: { onBack: () => void }) {
 
   const sendCode = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr("errEmail");
+    const normalized = normalizeEmail(email);
+    if (!isValidEmail(normalized)) return setErr("errEmail");
+    setEmail(normalized);
     // Всегда одинаковый ответ, независимо от того, есть ли аккаунт (нельзя узнать, кто зарегистрирован).
     setSent(String(Math.floor(100000 + Math.random() * 900000)));
     setCode("");
@@ -35,7 +38,7 @@ export default function ResetPassword({ onBack }: { onBack: () => void }) {
   };
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    if (p1.length < 8) return setErr("errShort");
+    if (!isValidPassword(p1)) return setErr("errShort");
     if (p1 !== p2) return setErr("errMismatch");
     setP1(""); setP2("");
     go("done");

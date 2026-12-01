@@ -1,6 +1,7 @@
 ﻿import os
 import subprocess
 import tempfile
+import time
 
 from docx import Document
 from pypdf import PdfReader
@@ -13,6 +14,7 @@ from app.services.storage import local_copy
 
 MAX_CHARS = 1000
 PIECE_SECONDS = 240  # меньше 5 минут, как требует API
+FFMPEG_TIMEOUT_SECONDS = 1800
 
 
 class IngestionCancelled(Exception):
@@ -49,12 +51,31 @@ def extract_doc(path):
 
 def extract_audio(path, should_cancel=None):
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
-             "-f", "segment", "-segment_time", str(PIECE_SECONDS), "-reset_timestamps", "1",
-             os.path.join(tmp, "p_%03d.mp3")],
-            check=True, capture_output=True,
-        )
+        command = ["ffmpeg", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
+                   "-f", "segment", "-segment_time", str(PIECE_SECONDS), "-reset_timestamps", "1",
+                   os.path.join(tmp, "p_%03d.mp3")]
+        log_path = os.path.join(tmp, "ffmpeg.log")
+        with open(log_path, "wb") as log_file:
+            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log_file)
+            deadline = time.monotonic() + FFMPEG_TIMEOUT_SECONDS
+            while process.poll() is None:
+                if should_cancel and should_cancel():
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+                    raise IngestionCancelled()
+                if time.monotonic() >= deadline:
+                    process.kill()
+                    process.wait()
+                    raise TimeoutError("FFmpeg не завершил подготовку аудио за 30 минут")
+                time.sleep(0.5)
+        if process.returncode:
+            with open(log_path, "rb") as log_file:
+                details = log_file.read()[-1500:].decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"FFmpeg не смог обработать аудио: {details or 'неподдерживаемый или повреждённый файл'}")
         segs = []
         for i, name in enumerate(sorted(os.listdir(tmp))):
             if should_cancel and should_cancel():

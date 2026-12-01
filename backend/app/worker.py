@@ -42,9 +42,8 @@ def resume_interrupted_ingestions(sender=None, **kwargs):
     log.warning("Requeued %s interrupted source ingestion task(s)", len(source_ids))
 
 
-@celery_app.task(bind=True, name="sources.ingest", autoretry_for=(Exception,), retry_backoff=True,
-                 retry_jitter=True, retry_kwargs={"max_retries": 3})
-def process_source(self, source_id: int):
+@celery_app.task(name="sources.ingest")
+def process_source(source_id: int):
     with SessionLocal() as db:
         claimed = db.execute(
             update(Source)
@@ -59,12 +58,12 @@ def process_source(self, source_id: int):
             source = db.get(Source, source_id)
             if source is None:
                 return
-            if source.status == "cancelled":
+            if source.status in {"cancelled", "ready"}:
                 return
-            if self.request.retries < 3:
-                source.status = "queued"
+            if source.status != "failed":
+                source.status, source.error = "failed", "Обработка завершилась без результата. Нажмите «Повторить»."
                 db.commit()
-            raise RuntimeError(f"Ingestion failed for source {source_id}")
+            log.error("Source ingestion failed: source_id=%s reason=%s", source_id, source.error)
 
 
 @celery_app.task(bind=True, name="artifacts.generate", autoretry_for=(Exception,), retry_backoff=True,

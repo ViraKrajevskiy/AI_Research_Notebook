@@ -10,3 +10,6 @@ venv
 **/*.py[cod]
 **/uploads
 frontend/.tsbuildinfo
+**/.pytest_cache
+test_large.pdf
+frontend/public/onnx/

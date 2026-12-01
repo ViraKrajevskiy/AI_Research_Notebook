@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,12 +8,18 @@ from app.db.database import get_db
 from app.models.rag import Notebook
 from app.models.rag import Artifact, Source
 from app.services.storage import remove as remove_storage
+from app.validators import required_text
 
 router = APIRouter(prefix="/notebooks", tags=["notebooks"])
 
 
 class NotebookInput(BaseModel):
     title: str = Field(min_length=1, max_length=150)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return required_text(value)
 
 
 def owned_notebook(db: Session, notebook_id: int, user_id) -> Notebook:

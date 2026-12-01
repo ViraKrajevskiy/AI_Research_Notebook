@@ -342,6 +342,9 @@
             <mxPoint x="1080" y="920" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="archive-warning" value="АРХИВНЫЙ ЧЕРНОВИК — схема устарела и не соответствует актуальной модели. Используйте DatabaseDiagramV3.drawio для требований и целевой модели данных." style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#333333;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1000" width="1200" height="100" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

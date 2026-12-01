@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { MODELS, useModel } from "@/lib/models";
 import { getAIProviders } from "@/lib/api";
+import SelectMenu from "./SelectMenu";
 
 /** Выбор модели ИИ. Значение хранится в localStorage (arn.model), читать можно через useModel().
  *  card: блок на экране входа; plain: поле для настроек; compact: маленький список в шапке чата. */
@@ -21,17 +22,12 @@ export default function ModelPicker({ variant = "card" }: { variant?: "card" | "
   const name = (m: typeof MODELS[number]) => `${m.name} · ${t.model.tiers[m.tier]}${m.id !== "mock" && configured[m.id] === false ? " · нет ключа" : ""}`;
 
   if (variant === "compact") return (
-    <select value={model} onChange={(e) => setModel(e.target.value)} aria-label={t.model.label} title={t.model.label}
-      className="select hidden max-w-[150px] !py-1 !pl-2.5 !pr-8 text-xs md:block">
-      {MODELS.map((m) => <option key={m.id} value={m.id} className="bg-panel text-ink">{name(m)}</option>)}
-    </select>
+    <SelectMenu value={model} onChange={setModel} ariaLabel={t.model.label} className="hidden w-[10.5rem] max-w-[10.5rem] shrink-0 lg:block"
+      options={MODELS.map((m) => ({ value: m.id, label: name(m) }))} />
   );
 
-  const select = (
-    <select id={`ai-model-${variant}`} className="select w-full" value={model} onChange={(e) => setModel(e.target.value)}>
-      {MODELS.map((m) => <option key={m.id} value={m.id} className="bg-panel text-ink">{name(m)}</option>)}
-    </select>
-  );
+  const select = <SelectMenu value={model} onChange={setModel} ariaLabel={t.model.label} className="w-full"
+    options={MODELS.map((m) => ({ value: m.id, label: name(m) }))} />;
 
   if (variant === "plain") return (
     <div className="flex flex-col gap-1.5">

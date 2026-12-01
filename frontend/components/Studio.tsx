@@ -31,12 +31,13 @@ function Quiz({ a }: { a: Artifact }) {
 
 function Audio({ a, onVoice }: { a: Artifact; onVoice: () => void }) {
   const s = useI18n().t.studio;
+  const [position, setPosition] = useState(0);
   return (
     <div>
-      {a.audioUrl ? <audio className="mb-3 w-full" controls src={a.audioUrl} /> : <p className="mb-3 text-sm text-muted">Аудиофайл ещё не загружен.</p>}
+      {a.audioUrl ? <audio className="mb-3 w-full" controls src={a.audioUrl} onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)} /> : <p className="mb-3 text-sm text-muted">Аудиофайл ещё не загружен.</p>}
       <button className="btn mb-3" onClick={onVoice}>{s.interrupt}</button>
       {a.lines.map((l, i) => (
-        <p key={i} className="mb-1 rounded-lg p-2.5 font-serif">
+        <p key={i} className={`mb-1 rounded-lg p-2.5 font-serif transition-colors ${l.start_s !== undefined && position >= l.start_s && position < (l.end_s ?? 0) ? "bg-accent/10" : ""}`}>
           <span className="block font-sans text-[11px] text-muted">{l.sp && l.sp.length === 1 ? `${s.host} ${l.sp}` : l.sp}</span>{l.t}
         </p>
       ))}
@@ -55,8 +56,10 @@ export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio }: Pr
       <h3 className="mb-1 font-display text-[19px] font-semibold">{s.kinds[a.kind] ?? a.title}</h3>
       <p className="mb-3 text-xs text-muted">{s.demoLabel}</p>
       {a.tokensUsed !== undefined && <p className="mb-3 text-xs text-muted">{f(s.tokens, { n: a.tokensUsed, mark: a.tokensEstimated ? "≈" : "" })}</p>}
-      {a.quiz ? <Quiz a={a} /> : a.kind === "audio" ? <Audio a={a} onVoice={onVoice} /> :
-        a.lines.map((l, i) => <p key={i} className="mb-2 font-serif leading-relaxed" style={{ fontSize: "var(--read)" }}>{l.t}</p>)}
+      {a.kind === "quiz" ? a.quiz?.length ? <Quiz a={a} /> : <p role="status" className="text-sm text-muted">{s.emptyArtifact}</p> :
+        a.kind === "audio" ? <Audio a={a} onVoice={onVoice} /> :
+          a.lines.length ? a.lines.map((l, i) => <p key={i} className="mb-2 font-serif leading-relaxed" style={{ fontSize: "var(--read)" }}>{l.t}</p>) :
+            <p role="status" className="text-sm text-muted">{s.emptyArtifact}</p>}
     </div>
   );
   return (
@@ -73,9 +76,9 @@ export default function Studio({ arts, scope, onMake, onVoice, onLoadAudio }: Pr
         {arts.length === 0 && <p className="text-muted">{s.none}</p>}
         <ul className="space-y-2">
           {arts.map((x) => (
-            <li key={x.id} className="rounded-xl border border-line bg-bg p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{s.kinds[x.kind] ?? x.title}</span>
+            <li key={x.id} className="min-w-0 rounded-xl border border-line bg-bg p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 font-medium">{s.kinds[x.kind] ?? x.title}</span>
                 {x.status === "ready" ? <button className="btn btn-sm" onClick={() => { setOpen(x.id); if (x.kind === "audio" && !x.audioUrl) onLoadAudio(x.id); }}>{s.open}</button> : x.status === "failed" ? <span role="alert" className="text-xs text-warn">{x.error ?? "Не удалось создать материал"}</span> : <span className="text-xs text-muted">{f(s.generating, { p: x.progress })}</span>}
               </div>
               {x.tokensUsed !== undefined && x.status === "ready" && <p className="mt-1 text-xs text-muted">{f(s.tokens, { n: x.tokensUsed, mark: x.tokensEstimated ? "≈" : "" })}</p>}

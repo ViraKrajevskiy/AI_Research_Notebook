@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36" version="29.6.6">
+  <diagram id="requirements-map" name="Трассировка требований">
+    <mxGraphModel dx="1606" dy="1282" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1250" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=28;fontStyle=1;strokeColor=none;fillColor=none;" value="Матрица трассировки требований из PDF" vertex="1">
+          <mxGeometry height="55" width="1720" x="40" y="25" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontColor=#555555;strokeColor=none;fillColor=none;" value="Сверка PDF требований с фактическими схемами кода. Незавершённые пункты обозначены явно." vertex="1">
+          <mxGeometry height="40" width="1720" x="40" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="h1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fillColor=#1f2937;strokeColor=#111827;fontColor=#ffffff;spacing=12;" value="Требование из PDF" vertex="1">
+          <mxGeometry height="48" width="530" x="40" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fillColor=#1f2937;strokeColor=#111827;fontColor=#ffffff;spacing=12;" value="Актуальные схемы приложения" vertex="1">
+          <mxGeometry height="48" width="590" x="590" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fillColor=#1f2937;strokeColor=#111827;fontColor=#ffffff;spacing=12;" value="Статус кода: planning/phases.md" vertex="1">
+          <mxGeometry height="48" width="560" x="1200" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="req1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=15;fillColor=#60a917;strokeColor=#2D7600;spacing=12;fontColor=#ffffff;" value="1. Пользователи, блокноты и источники" vertex="1">
+          <mxGeometry height="178" width="530" x="40" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="map1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#1ba1e2;strokeColor=#006EAF;spacing=12;fontColor=#ffffff;" value="Учетные записи и приватные блокноты; загрузка документов и медиа; асинхронная обработка со статусами и причиной сбоя; повтор и удаление." vertex="1">
+          <mxGeometry height="178" width="590" x="590" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="status1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#6a00ff;strokeColor=#3700CC;spacing=12;fontColor=#ffffff;" value="diagrams/current/C4.drawio, sequence.drawio, Database.drawio (users, notebooks, sources, chunks). IngestJobs в коде нет." vertex="1">
+          <mxGeometry height="178" width="560" x="1200" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="req2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=15;fillColor=#60a917;strokeColor=#2D7600;spacing=12;fontColor=#ffffff;" value="2. Поиск и ответы с доказательствами" vertex="1">
+          <mxGeometry height="178" width="530" x="40" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="map2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#1ba1e2;strokeColor=#006EAF;spacing=12;fontColor=#ffffff;" value="Ответы по выбранным источникам с гибридным поиском, reranking, точными цитатами; проверка достаточности и groundedness; фиксация конфликтов источников." vertex="1">
+          <mxGeometry height="178" width="590" x="590" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="status2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#6a00ff;strokeColor=#3700CC;spacing=12;fontColor=#ffffff;" value="diagrams/current/C4.drawio, sequence.drawio, QA.drawio, Database.drawio (messages, citations, chunks)." vertex="1">
+          <mxGeometry height="178" width="560" x="1200" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="req3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=15;fillColor=#60a917;strokeColor=#2D7600;spacing=12;fontColor=#ffffff;" value="3. Live Voice Mode" vertex="1">
+          <mxGeometry height="178" width="530" x="40" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="map3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#1ba1e2;strokeColor=#006EAF;spacing=12;fontColor=#ffffff;" value="Голосовой разговор в реальном времени через WebSocket; определение конца речи; перебивание ответа с отменой генерации и сохранением истории." vertex="1">
+          <mxGeometry height="178" width="590" x="590" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="status3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#6a00ff;strokeColor=#3700CC;spacing=12;fontColor=#ffffff;" value="diagrams/current/C4.drawio, sequence.drawio, QA.drawio. Голосовой запрос сохраняется в messages." vertex="1">
+          <mxGeometry height="178" width="560" x="1200" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="req4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=15;fillColor=#60a917;strokeColor=#2D7600;spacing=12;fontColor=#ffffff;" value="4. Studio и Audio Overview" vertex="1">
+          <mxGeometry height="178" width="530" x="40" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="map4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#1ba1e2;strokeColor=#006EAF;spacing=12;fontColor=#ffffff;" value="Материалы строятся по выбранным источникам и заметкам; проверяемый сценарий; два ведущих; генерация аудио; возможность прервать прослушивание и продолжить." vertex="1">
+          <mxGeometry height="178" width="590" x="590" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="status4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#6a00ff;strokeColor=#3700CC;spacing=12;fontColor=#ffffff;" value="diagrams/current/sequence.drawio, Studio.drawio, Database.drawio (artifacts). Связей ArtifactSources/ArtifactNotes нет." vertex="1">
+          <mxGeometry height="178" width="560" x="1200" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="req5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=15;fillColor=#60a917;strokeColor=#2D7600;spacing=12;fontColor=#ffffff;" value="5. Безопасность, качество и эксплуатация" vertex="1">
+          <mxGeometry height="178" width="530" x="40" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="map5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#1ba1e2;strokeColor=#006EAF;spacing=12;fontColor=#ffffff;" value="Разделение доступа, безопасное хранение секретов, ограничения ресурсов, наблюдаемость, воспроизводимое окружение и проверки качества поиска/ответов/голоса." vertex="1">
+          <mxGeometry height="178" width="590" x="590" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="status5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=14;fillColor=#6a00ff;strokeColor=#3700CC;spacing=12;fontColor=#ffffff;" value="diagrams/current/C4.drawio, sequence.drawio; planning/Functions.md описывает выбранные, в том числе планируемые, технологии." vertex="1">
+          <mxGeometry height="178" width="560" x="1200" y="960" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
