@@ -159,7 +159,7 @@ def rerank(query, docs, top_n=5):
     return [(x["index"], x["relevance_score"]) for x in r["results"]]
 
 
-def chat(messages, max_tokens=2048, provider=None, **kw):
+def chat(messages, max_tokens=4096, provider=None, **kw):
     provider = validate_provider(provider)
     if provider == "mock":
         return _mock_chat(messages)
@@ -183,7 +183,7 @@ def _token_usage(messages, text, usage=None):
     return {"tokens_used": estimated, "tokens_estimated": True}
 
 
-def chat_with_usage(messages, max_tokens=2048, provider=None, **kw):
+def chat_with_usage(messages, max_tokens=4096, provider=None, **kw):
     provider = validate_provider(provider)
     if provider == "mock":
         text = _mock_chat(messages)
@@ -196,7 +196,7 @@ def chat_with_usage(messages, max_tokens=2048, provider=None, **kw):
     return text, _token_usage(messages, text, getattr(response, "usage", None))
 
 
-def chat_stream(messages, max_tokens=2048, provider=None, usage_callback=None):
+def chat_stream(messages, max_tokens=4096, provider=None, usage_callback=None):
     """Yield model output incrementally while holding the shared concurrency slot."""
     provider = validate_provider(provider)
     if provider == "mock":
